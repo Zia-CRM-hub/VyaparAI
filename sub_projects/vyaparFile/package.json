@@ -1,0 +1,11 @@
+{
+  "name": "@vyaparai/file",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VyaparFile: guided income tax and GST filing for small traders and salaried people. Single-page React app with Form 16 reading.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/engine.test.js tests/vault.test.js tests/backend.test.js"
+  }
+}
