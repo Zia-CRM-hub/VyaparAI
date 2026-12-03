@@ -6,6 +6,6 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node scripts/serve.js",
-    "test": "node --test tests/logic.test.js tests/backend.test.js"
+    "test": "node --test tests/logic.test.js tests/backend.test.js tests/platform.test.js"
   }
 }

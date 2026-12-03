@@ -1,6 +1,6 @@
 # Integration with VyaparAI and the full MeasureMate
 
-MeasureMate Web is a standalone, single-shop front end. It uses the same concepts as the full MeasureMate in `../measureMate` so data can move across later.
+MeasureMate Web is a standalone multi-shop front end. It uses the same concepts as the full MeasureMate in `../measureMate` so data can move across later.
 
 | MeasureMate Web | Full MeasureMate / VyaparAI | Notes |
 |---|---|---|
@@ -9,8 +9,8 @@ MeasureMate Web is a standalone, single-shop front end. It uses the same concept
 | Orders and status pipeline | Orders and production workflow (phase 3) | Statuses map to the order workflow in `packages/validation` |
 | Payments | Payments (phase 3) | Methods: cash, UPI, card, bank, other |
 | Shop details | Tenant settings and branding | |
-| Passcode and token | Users, roles, tenants (phase 1) | Replace the single passcode with real logins and roles |
-| Google Sheet | PostgreSQL with row-level security | Export each tab as CSV and import |
+| Shops, Users (owner/staff), features, limits | Tenants, users, roles, feature flags (phase 1) | Already modelled the same way: shop = tenant, owner/staff = roles, per-shop feature switches |
+| One Google Sheet per shop | PostgreSQL with row-level security | Export each tab as CSV and import per tenant |
 
 ## Moving from Google Sheets to the full platform
 
@@ -22,4 +22,5 @@ MeasureMate Web is a standalone, single-shop front end. It uses the same concept
 
 1. `app/logic.js` stays pure so it can be shared with the full platform.
 2. Customer data never goes to third-party services except the shop's own Google account.
-3. Do not add staff logins by sharing one passcode more widely than necessary; move to the full platform for roles.
+3. Each person gets their own access code; never share one code between people.
+4. The `Shops`, `Users` and `Audit` tabs of the Control sheet map to tenants, users and audit events when migrating.

@@ -64,5 +64,80 @@
   const phone10 = (p) => String(p || "").replace(/\D/g, "").slice(-10);
   const waLink = (phone, text) => (phone10(phone).length === 10 ? "https://wa.me/91" + phone10(phone) + "?text=" + encodeURIComponent(text) : "");
 
-  return { STATUSES, ACTIVE, METHODS, GARMENTS, num, r2, convert, convertValues, orderTotal, orderPaid, orderBalance, isActive, today, daysUntil, isOverdue, dashboard, latestMeasurements, history, searchCustomers, inr, phone10, waLink };
+  // ---------- platform: features, permissions, insights (shared by the shop app, the super admin and the demo) ----------
+  const FEATURES = [
+    { key: "measurements", label: "Measurements", hint: "Customer measurements with version history" },
+    { key: "orders", label: "Orders", hint: "Orders, delivery dates and the status pipeline" },
+    { key: "payments", label: "Payments", hint: "Advances and payments (needs Orders)" },
+    { key: "whatsapp", label: "WhatsApp messages", hint: "One-tap WhatsApp updates to customers" },
+    { key: "print", label: "Print slips", hint: "Printable order slips" },
+    { key: "export", label: "CSV export", hint: "Download customers and orders" },
+    { key: "reports", label: "Reports", hint: "Collections, outstanding and top customers" },
+    { key: "staff", label: "Staff access", hint: "Owner can add limited staff users" },
+  ];
+  const PERMS = [
+    { key: "payments", label: "Record and remove payments" },
+    { key: "delete", label: "Delete customers and orders" },
+    { key: "export", label: "Export CSV files" },
+  ];
+  const DEFAULT_LIMITS = { maxStaff: 3, maxCustomers: 0 };            // 0 = no limit
+  const effectiveFeatures = (f) => { const o = {}; FEATURES.forEach((x) => { o[x.key] = !f || f[x.key] === undefined ? true : f[x.key] === true; }); o.payments = o.payments && o.orders; return o; };
+  const defaultFeatures = () => effectiveFeatures({});
+  const can = (sess, perm) => !!sess && (sess.role !== "staff" || (sess.perms || []).includes(perm));
+
+  const addDays = (date, n) => { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
+  const liveSets = (db) => {
+    const orders = db.orders || [], ids = new Set(orders.map((o) => o.id));
+    return { customers: db.customers || [], measurements: db.measurements || [], orders, payments: (db.payments || []).filter((p) => ids.has(p.orderId)) };
+  };
+
+  // Headline numbers for one shop. The Apps Script backend computes the same figures (tests keep both in step).
+  function shopStats(db, from) {
+    const d = liveSets(db), billed = r2(d.orders.filter((o) => o.status !== "Cancelled").reduce((s, o) => s + orderTotal(o), 0)), cut = addDays(from, -29);
+    const stamps = [...d.customers, ...d.measurements, ...d.orders, ...(db.payments || [])].map((x) => x.updatedAt || x.createdAt || "").filter(Boolean);
+    return {
+      customers: d.customers.length, measurements: d.measurements.length, orders: d.orders.length,
+      active: d.orders.filter(isActive).length, overdue: d.orders.filter((o) => isOverdue(o, from)).length,
+      billed, collected: r2(d.payments.reduce((s, p) => s + num(p.amount), 0)),
+      collected30: r2(d.payments.filter((p) => String(p.date) >= cut && String(p.date) <= from).reduce((s, p) => s + num(p.amount), 0)),
+      outstanding: r2(d.orders.filter((o) => o.status !== "Cancelled").reduce((s, o) => s + Math.max(0, orderBalance(o, d.payments)), 0)),
+      lastActivity: stamps.sort().pop() || "",
+    };
+  }
+  const sumStats = (list) => list.reduce((t, s) => { for (const k of ["customers", "measurements", "orders", "active", "overdue", "billed", "collected", "collected30", "outstanding"]) t[k] = r2((t[k] || 0) + num(s && s[k])); return t; }, {});
+
+  // Collected (payments) and billed (new orders) for the last n months, oldest first.
+  function monthly(db, n, from) {
+    const d = liveSets(db), out = [];
+    for (let i = n - 1; i >= 0; i--) { const dt = new Date(from.slice(0, 7) + "-01T00:00:00Z"); dt.setUTCMonth(dt.getUTCMonth() - i); out.push({ month: ymd(dt).slice(0, 7), collected: 0, billed: 0 }); }
+    const at = (m) => out.find((x) => x.month === m);
+    d.payments.forEach((p) => { const x = at(String(p.date).slice(0, 7)); if (x) x.collected = r2(x.collected + num(p.amount)); });
+    d.orders.filter((o) => o.status !== "Cancelled").forEach((o) => { const x = at(String(o.createdAt || "").slice(0, 7)); if (x) x.billed = r2(x.billed + orderTotal(o)); });
+    return out;
+  }
+  const byMethod = (db) => METHODS.map((m) => ({ method: m, amount: r2(liveSets(db).payments.filter((p) => p.method === m).reduce((s, p) => s + num(p.amount), 0)) }));
+  const byStatus = (db) => STATUSES.map((s) => ({ status: s, count: (db.orders || []).filter((o) => o.status === s).length }));
+  const nameOf = (db, id) => ((db.customers || []).find((c) => c.id === id) || {}).name || "Deleted customer";
+  function topCustomers(db, n) {
+    const d = liveSets(db), m = {};
+    d.orders.filter((o) => o.status !== "Cancelled").forEach((o) => { const x = (m[o.customerId] = m[o.customerId] || { id: o.customerId, name: nameOf(db, o.customerId), orders: 0, billed: 0, paid: 0 }); x.orders++; x.billed = r2(x.billed + orderTotal(o)); x.paid = r2(x.paid + orderPaid(o, d.payments)); });
+    return Object.values(m).sort((a, b) => b.billed - a.billed).slice(0, n || 10);
+  }
+  function outstandingOrders(db) {
+    const d = liveSets(db);
+    return d.orders.filter((o) => o.status !== "Cancelled").map((o) => ({ id: o.id, customer: nameOf(db, o.customerId), status: o.status, dueDate: o.dueDate, balance: orderBalance(o, d.payments) })).filter((x) => x.balance > 0).sort((a, b) => b.balance - a.balance);
+  }
+  function ledger(db) {
+    const d = liveSets(db), byO = Object.fromEntries(d.orders.map((o) => [o.id, o]));
+    return d.payments.map((p) => ({ id: p.id, orderId: p.orderId, customer: nameOf(db, byO[p.orderId].customerId), amount: num(p.amount), method: p.method, date: p.date, note: p.note || "" })).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? 1 : -1));
+  }
+  function customerSummary(db) {
+    const d = liveSets(db);
+    return d.customers.map((c) => {
+      const os = d.orders.filter((o) => o.customerId === c.id), live = os.filter((o) => o.status !== "Cancelled"), billed = r2(live.reduce((s, o) => s + orderTotal(o), 0)), paid = r2(live.reduce((s, o) => s + orderPaid(o, d.payments), 0));
+      return { id: c.id, name: c.name, phone: c.phone || "", orders: os.length, billed, paid, balance: r2(billed - paid), lastOrder: os.map((o) => String(o.createdAt || "").slice(0, 10)).sort().pop() || "" };
+    });
+  }
+
+  return { FEATURES, PERMS, DEFAULT_LIMITS, effectiveFeatures, defaultFeatures, can, addDays, shopStats, sumStats, monthly, byMethod, byStatus, topCustomers, outstandingOrders, ledger, customerSummary, STATUSES, ACTIVE, METHODS, GARMENTS, num, r2, convert, convertValues, orderTotal, orderPaid, orderBalance, isActive, today, daysUntil, isOverdue, dashboard, latestMeasurements, history, searchCustomers, inr, phone10, waLink };
 });
