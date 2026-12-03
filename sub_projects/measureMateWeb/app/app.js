@@ -261,6 +261,7 @@ function Login({ onLogin }) {
     ${err ? html`<div class="note bad"><${Icon} n="alert" size=${18} /><div>${err}</div></div>` : null}
     <button class="btn primary lg" style="width:100%" onClick=${run} disabled=${busy || !ready}>${busy ? "Signing in..." : "Sign in"}</button>
     <p class="switchmode"><button class="linkbtn" onClick=${() => { setMode(admin ? "shop" : "admin"); setPass(""); setErr(""); }}>${admin ? "Back to shop sign-in" : "Platform admin sign-in"}</button></p>
+    <p class="switchmode"><a href="manual.html">User manual</a></p>
     <p class="powered"><img src="assets/vyaparai-logo.png" alt="VyaparAI" width="345" height="200" /> Powered by VyaparAI</p></div></div>`;
 }
 const Logo = ({ big }) => (big ? html`<img class="loginlogo" src="assets/measuremate-logo.jpg" width="720" height="505" alt="MeasureMate: fit your style" />` : html`<span class="logo"><img class="wordmark" src="assets/measuremate-wordmark.jpg" width="545" height="86" alt="MeasureMate" /></span>`);
