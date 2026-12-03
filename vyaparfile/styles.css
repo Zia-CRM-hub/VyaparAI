@@ -129,3 +129,8 @@ header.top .wrap { height:66px; }
 input.otp { text-align:center; font-size:26px; letter-spacing:.5em; font-weight:700; padding:12px 8px 12px 20px; }
 @media (max-width:1000px) { .about { grid-template-columns:1fr; } .emblem { max-width:240px; margin:0 auto; } .brandlogo { height:38px; } .bannersec { padding-top:14px; } .banner { border-radius:14px; } }
 @media (max-width:520px) { .brandsub { display:none; } }
+
+/* banner squeezed to about 20% of the screen height: a wide strip showing the headline */
+.banner { border-radius:16px; } .banner img { width:100%; height:clamp(120px,20vh,190px); object-fit:cover; object-position:50% 5%; }
+.bannersec { padding-top:14px; } .bannersec .paths { margin:16px 0 22px; }
+@media (max-width:700px) { .banner img { height:clamp(100px,16vh,140px); object-position:50% 4%; } }
