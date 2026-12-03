@@ -129,3 +129,13 @@ header.top .wrap { height:66px; }
 input.otp { text-align:center; font-size:26px; letter-spacing:.5em; font-weight:700; padding:12px 8px 12px 20px; }
 @media (max-width:1000px) { .about { grid-template-columns:1fr; } .emblem { max-width:240px; margin:0 auto; } .brandlogo { height:38px; } .bannersec { padding-top:14px; } .banner { border-radius:14px; } }
 @media (max-width:520px) { .brandsub { display:none; } }
+
+/* banner squeezed to about 20% of the screen height: a wide strip showing the headline */
+.banner { border-radius:16px; } .banner img { width:100%; height:clamp(120px,20vh,190px); object-fit:cover; object-position:50% 5%; }
+.bannersec { padding-top:14px; } .bannersec .paths { margin:16px 0 22px; }
+@media (max-width:700px) { .banner img { height:clamp(100px,16vh,140px); object-position:50% 4%; } }
+
+/* disclaimer */
+.disc { border:1px solid var(--line); border-left:4px solid var(--gold); background:var(--surface2); border-radius:12px; padding:12px 14px; margin:14px 0; font-size:13px; color:var(--ink2); text-align:left; } .disc p { margin:6px 0; line-height:1.55; } .disc-h { display:flex; gap:6px; align-items:center; color:var(--warn); } .disc-h b { color:var(--ink); }
+.disc-full { margin:8px 0; } .disc-full summary { cursor:pointer; color:var(--brand-d); font-weight:600; } .disc-full p { font-size:12.5px; color:var(--mut); }
+.gate .disc-full { margin:-4px 0 12px; }

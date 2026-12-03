@@ -54,7 +54,7 @@ const Vault = {
 // Talks to the Google Apps Script in backend/Code.gs. Only name, phone and consent are sent. No tax data ever is.
 const VCFG = window.VF_CONFIG || {};
 const DEMO = !VCFG.API_URL && ["", "localhost", "127.0.0.1", "[::1]"].includes(location.hostname);   // local testing only: code 123456
-const ERR = { invalid_name: "Please enter your full name (letters only).", invalid_phone: "Enter a valid 10-digit Indian mobile number.", consent_required: "Please tick the box to agree.", too_many: "Too many codes requested. Please wait 10 minutes and try again.", busy: "We are very busy right now. Please try again later.", send_failed: "We could not send the code. Try the other option (WhatsApp or SMS).", wrong_code: "That code is not right. Please check and try again.", expired: "The code has expired. Please ask for a new one.", locked: "Too many wrong tries. Please ask for a new code.", network: "No connection. Please check your internet and try again.", not_configured: "Phone verification is being set up. Please check back soon.", server_error: "Something went wrong. Please try again.", invalid_code: "Enter the 6-digit code.", invalid_token: "Please verify again." };
+const ERR = { invalid_name: "Please enter your full name (letters only).", invalid_phone: "Enter a valid 10-digit Indian mobile number.", consent_required: "Please tick the box to agree.", terms_required: "Please accept the disclaimer to continue.", too_many: "Too many codes requested. Please wait 10 minutes and try again.", busy: "We are very busy right now. Please try again later.", send_failed: "We could not send the code. Try the other option (WhatsApp or SMS).", wrong_code: "That code is not right. Please check and try again.", expired: "The code has expired. Please ask for a new one.", locked: "Too many wrong tries. Please ask for a new code.", network: "No connection. Please check your internet and try again.", not_configured: "Phone verification is being set up. Please check back soon.", server_error: "Something went wrong. Please try again.", invalid_code: "Enter the 6-digit code.", invalid_token: "Please verify again." };
 async function api(action, body) {
   if (!VCFG.API_URL) {
     if (!DEMO) return { ok: false, error: "not_configured" };
@@ -80,7 +80,7 @@ const validName = (n2) => /^[A-Za-z\u00C0-\u024F\u0900-\u097F][A-Za-z\u00C0-\u02
 const maskPhone = (p) => (p ? "+91 " + p.slice(0, 2) + "XXXXX" + p.slice(-3) : "");
 
 function VerifyCard({ onDone, defaultName, source }) {
-  const [stage, setStage] = useState("form"), [name, setName] = useState(defaultName || ""), [phone, setPhone] = useState(""), [channel, setChannel] = useState("whatsapp"), [consent, setConsent] = useState(false);
+  const [stage, setStage] = useState("form"), [name, setName] = useState(defaultName || ""), [phone, setPhone] = useState(""), [channel, setChannel] = useState("whatsapp"), [consent, setConsent] = useState(false), [terms, setTerms] = useState(false);
   const [otp, setOtp] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [wait, setWait] = useState(0), [hp, setHp] = useState("");
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const p10 = normPhone(phone), off = !VCFG.API_URL && !DEMO;
@@ -88,8 +88,9 @@ function VerifyCard({ onDone, defaultName, source }) {
     setErr("");
     if (!validName(name)) return setErr(ERR.invalid_name);
     if (!p10) return setErr(ERR.invalid_phone);
+    if (!terms) return setErr(ERR.terms_required);
     if (!consent) return setErr(ERR.consent_required);
-    setBusy(true); const r = await api("send", { name: name.trim(), phone: p10, channel, consent: true, website: hp }); setBusy(false);
+    setBusy(true); const r = await api("send", { name: name.trim(), phone: p10, channel, consent: true, terms: true, website: hp }); setBusy(false);
     if (!r.ok) return setErr(ERR[r.error] || ERR.server_error);
     setStage("code"); setOtp(""); setWait(30);
   };
@@ -109,6 +110,8 @@ function VerifyCard({ onDone, defaultName, source }) {
       <label class="fld"><span class="lbl">Mobile number</span><div class="phone"><span>+91</span><input type="text" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="98765 43210" value=${phone} onInput=${(e) => setPhone(e.target.value.replace(/[^0-9 ]/g, ""))} /></div></label>
       <${Field} group=${true} label="Send my code on"><div class="segs"><${Seg} v="whatsapp" label="WhatsApp" /><${Seg} v="sms" label="SMS" /></div><//>
       <input type="text" name="website" value=${hp} onInput=${(e) => setHp(e.target.value)} tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" />
+      <${Check} checked=${terms} onChange=${setTerms}>I have read and accept the disclaimer. I will verify every figure against my records and the official portals before submitting, and I am solely responsible for my return.<//>
+      <${DiscDetails} label="Read the disclaimer" />
       <${Check} checked=${consent} onChange=${setConsent}>I agree that VyaparAI may store my name and mobile number to verify me and to contact me about my filing. My tax details are never sent.<//>
       ${err ? html`<${Note} kind="bad">${err}<//>` : null}
       <button class="btn primary lg" style="width:100%" onClick=${send} disabled=${busy || off}>${busy ? "Sending..." : "Send code"}</button></div>` : html`<div>
@@ -118,6 +121,21 @@ function VerifyCard({ onDone, defaultName, source }) {
       <p style="margin:14px 0 0;display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn sm" onClick=${send} disabled=${busy || wait > 0}>${wait > 0 ? "Resend in " + wait + "s" : "Resend code"}</button><button class="btn sm ghost" onClick=${() => { setStage("form"); setErr(""); }}>Change number or method</button></p></div>`}
     <p class="gate-note"><${Icon} n="lock" size=${14} /> Only your name and number are shared. Your Form 16 and tax figures stay on your device.</p></div>`;
 }
+
+// ---------- disclaimer ----------
+const DISC_SHORT = "VyaparFile gives estimates and guidance to help you prepare your return. It is not tax, legal or financial advice, and VyaparAI is not a Chartered Accountant, tax practitioner or registered e-filing intermediary. Please verify every figure against your Form 16, Form 26AS / AIS and the official portals before you submit. You are solely responsible for the accuracy of the information you provide and for the return you file. To the fullest extent permitted by law, VyaparAI accepts no liability for errors, omissions or discrepancies, or for any penalty, interest, notice or loss arising from use of this tool.";
+const DISC_FULL = [
+  ["Nature of this tool", "VyaparFile is an informational tool that helps you organise your figures, estimate tax and follow the steps for filing. Calculations use the rules and assumptions for " + VF.FY.fy + ", which may be simplified, may not reflect every amendment, notification or circular, and have not been reviewed by a Chartered Accountant. Results are estimates, not assessments."],
+  ["Not professional advice", "Nothing in this tool is tax, legal, accounting or financial advice. VyaparAI is not a Chartered Accountant, tax return preparer, GST practitioner or registered e-filing intermediary, and no professional relationship is created by using it. For advice on your own situation, consult a qualified professional."],
+  ["Your responsibility", "You are solely responsible for the accuracy, completeness and genuineness of the information you enter or upload; for verifying every figure against your Form 16, Form 26AS, Annual Information Statement (AIS), invoices and books, and against the official Income Tax and GST portals before you submit anything; for choosing the correct form and tax regime; for paying tax and fees on time; for e-verifying your return; and for complying with the Income-tax Act, 1961, the Central Goods and Services Tax Act, 2017 and all other applicable laws. You remain the person legally responsible for any return you file."],
+  ["No filing by VyaparAI", "VyaparAI does not file or submit returns on your behalf and does not control the government portals. Their availability, rules, forms and due dates may change without notice."],
+  ["Limitation of liability", "To the fullest extent permitted by law, this tool is provided \"as is\" without warranties of any kind. VyaparAI, its owners, employees and partners shall not be liable for any error, omission or discrepancy, or for any penalty, late fee, interest, tax demand, notice, assessment, delayed or denied refund, or any direct, indirect, incidental or consequential loss arising from your use of, or reliance on, this tool. Nothing here excludes any liability that cannot be excluded under applicable law."],
+  ["Third-party services", "Verification messages are sent through third-party services such as WhatsApp, SMS providers and Google. VyaparAI is not responsible for delays, failures or the practices of those services."],
+  ["Your data", "Your tax details are processed on your device. Your name and mobile number, if you verify, are used as described in the notice shown at sign-up."],
+  ["Governing law", "This disclaimer is governed by the laws of India."],
+];
+const DiscDetails = ({ label = "Read the full disclaimer" }) => html`<details class="disc-full"><summary>${label}</summary>${DISC_FULL.map(([t, p]) => html`<p key=${t}><b>${t}.</b> ${p}</p>`)}</details>`;
+const Disclaimer = () => html`<div class="disc" role="note"><div class="disc-h"><${Icon} n="alert" size=${16} /><b>Disclaimer</b></div><p>${DISC_SHORT}</p><${DiscDetails} /></div>`;
 
 const maskPan = (p) => (p && p.length >= 10 ? p.slice(0, 5) + "\u2022\u2022\u2022\u2022" + p.slice(-1) : p || "-");
 function useTheme() { const [t, setT] = useState(() => document.documentElement.getAttribute("data-theme") || "light"); const flip = () => { const nx = t === "dark" ? "light" : "dark"; document.documentElement.setAttribute("data-theme", nx); try { localStorage.setItem("vf-theme", nx); } catch {} setT(nx); }; return [t, flip]; }
@@ -310,11 +328,12 @@ function Review({ d, set }) {
     </tbody></table>
     ${d.path === "salaried" ? html`<div class="cols" style="margin-top:14px"><${Money} label="Advance tax paid" value=${d.advanceTax} onChange=${(v) => set("advanceTax", v)} /><${Money} label="Self-assessment tax paid" value=${d.selfAssessment} onChange=${(v) => set("selfAssessment", v)} /></div>` : html`<${Money} label="Self-assessment tax already paid" value=${d.selfAssessment} onChange=${(v) => set("selfAssessment", v)} />`}
     ${warns.map((w, i) => html`<${Note} key=${i} kind=${i === warns.length - 1 ? "info" : "warn"}>${w}<//>`)}
+    <${Disclaimer} />
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onClick=${() => window.print()}>Print or save as PDF</button><button class="btn" onClick=${() => downloadJson(d, r, itr, chosen)}>Download data (JSON)</button></div>
   <//>`;
 }
 function downloadJson(d, r, itr, chosen) {
-  const blob = new Blob([JSON.stringify({ generatedBy: "VyaparFile", fy: VF.FY.fy, ay: VF.FY.ay, form: itr.form, regime: chosen, profile: { name: d.profile.name, pan: maskPan(d.profile.pan) }, computation: r, note: "Draft. Verify before filing." }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ generatedBy: "VyaparFile", fy: VF.FY.fy, ay: VF.FY.ay, form: itr.form, regime: chosen, profile: { name: d.profile.name, pan: maskPan(d.profile.pan) }, computation: r, note: "Draft. " + DISC_SHORT }, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "vyaparfile-" + VF.FY.ay.replace(/\s/g, "") + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
@@ -345,6 +364,7 @@ function Guide({ d, set }) {
   ];
   return html`<${Card} title="File your return, step by step" sub="Filing happens on the government portal. We tell you exactly what to click and what to enter.">
     <${Note} kind=${kind}>${msg}<//>
+    <${Disclaimer} />
     <${Steps} d=${d} set=${set} items=${steps} />
     <h3 style="margin-top:16px">Figures to enter on the portal</h3>
     <table class="t"><tbody>${fields.map(([l, v]) => html`<tr key=${l}><td>${l}</td><td class="r">${inr(v)}</td><td style="width:80px"><${Copy} v=${v} /></td></tr>`)}</tbody></table>
@@ -388,13 +408,13 @@ function GBuy({ d, set }) {
 }
 function GSummary({ d }) {
   const g = VF.computeGst({ ...d.gst, sales: d.gst.sales, purchases: d.gst.purchases, opening: d.gst.opening });
-  if (g.scheme === "composition") return html`<${Card} title="Composition tax"><table class="t"><tbody><tr><td>Turnover</td><td class="r">${inr(g.turnover)}</td></tr><tr><td>Rate</td><td class="r">${g.rate}%</td></tr><tr class="tot"><td>Tax to pay (CGST + SGST)</td><td class="r">${inr(g.total)}</td></tr></tbody></table><${Note} kind="info">File ${g.form}.<//><//>`;
+  if (g.scheme === "composition") return html`<${Card} title="Composition tax"><table class="t"><tbody><tr><td>Turnover</td><td class="r">${inr(g.turnover)}</td></tr><tr><td>Rate</td><td class="r">${g.rate}%</td></tr><tr class="tot"><td>Tax to pay (CGST + SGST)</td><td class="r">${inr(g.total)}</td></tr></tbody></table><${Note} kind="info">File ${g.form}.<//><${Disclaimer} /><//>`;
   const row = (l, o) => html`<tr key=${l}><td>${l}</td><td class="r">${inr(o.igst)}</td><td class="r">${inr(o.cgst)}</td><td class="r">${inr(o.sgst)}</td><td class="r">${inr(o.igst + o.cgst + o.sgst)}</td></tr>`;
   return html`<${Card} title="Your GSTR-3B summary" sub=${"Outward taxable value " + inr(g.taxableOut) + ", eligible purchases " + inr(g.taxableIn)}>
     <div style="overflow-x:auto"><table class="t"><thead><tr><th></th><th class="r">IGST</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead><tbody>
       ${row("Tax on sales (3.1)", g.out)}${row("Input tax credit (4A)", g.itc)}${row("Cash to pay (6.1)", g.cash)}${row("Credit carried forward", g.carry)}</tbody></table></div>
     <${Note} kind=${g.total > 0 ? "warn" : "ok"}>${g.total > 0 ? html`You need to pay <b>${inr(g.total)}</b> in cash for this period.` : html`<b>Nothing to pay in cash.</b> ${g.carryTotal > 0 ? "You carry forward " + inr(g.carryTotal) + " of credit." : ""}`}<//>
-    <${Note} kind="info">Late-fee and interest are not calculated here. Draft rules: have your CA confirm before filing.<//><//>`;
+    <${Note} kind="info">Late-fee and interest are not calculated here. Draft rules: have your CA confirm before filing.<//><${Disclaimer} /><//>`;
 }
 function GGuide({ d, set }) {
   const g = VF.computeGst(d.gst), [y, m] = d.gst.period.split("-").map(Number), nx = (day) => new Date(y, m, day).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
@@ -414,7 +434,7 @@ function GGuide({ d, set }) {
     ["Preview, submit and file", "Check the figures match the summary here. File with EVC (OTP) or DSC. File even if your sales are nil."],
     ["Keep records", "Download the return PDF. Keep invoices and returns for 6 years."],
   ];
-  return html`<${Card} title="File your GST return, step by step" sub=${"Period: " + d.gst.period}><${Steps} d=${d} set=${set} items=${steps} /><${Note} kind="info">VyaparFile does not file on your behalf yet. Direct filing needs a GST Suvidha Provider (GSP) partnership, which is on our roadmap.<//><//>`;
+  return html`<${Card} title="File your GST return, step by step" sub=${"Period: " + d.gst.period}><${Disclaimer} /><${Steps} d=${d} set=${set} items=${steps} /><${Note} kind="info">VyaparFile does not file on your behalf yet. Direct filing needs a GST Suvidha Provider (GSP) partnership, which is on our roadmap.<//><//>`;
 }
 
 /* ---------- shell ---------- */
@@ -469,7 +489,7 @@ function Landing({ start, pricing, security }) {
         <details><summary>Can VyaparFile file my return for me?</summary><p>Not yet. It prepares your figures and guides each step. You submit on the official portal.</p></details>
         <details><summary>Is my Form 16 uploaded anywhere?</summary><p>No. It is read inside your browser. We only ask for your name and mobile number, to verify you before the filing steps.</p></details>
         <details><summary>Are the tax rules checked?</summary><p>They follow ${VF.FY.fy} but are still awaiting a CA review. Treat the numbers as a careful draft and verify before you submit.</p></details></div>
-      <p class="foot">VyaparFile is a preparation and guidance tool, not tax advice and not a registered e-filing intermediary. Always verify figures on the official portals before submitting.</p></div></div>`;
+      <div class="foot"><${Disclaimer} /></div></div></div>`;
 }
 
 function SecurityView({ prot, protect, unprotect, clear, back, user, signOut, deleteContact }) {
@@ -512,7 +532,7 @@ function renderPrint(pr, d) {
   el.append(mk("h1", "VyaparFile summary: " + VF.FY.ay), mk("p", [d.profile.name, maskPan(d.profile.pan), pr.chosen + " regime", "DRAFT, verify before filing"].filter(Boolean).join(" | ")));
   const t = mk("table"), hr = mk("tr"); hr.append(mk("th", "Item"), mk("th", "Amount")); t.append(hr);
   ROWS.forEach(([l, k]) => { const r = mk("tr"); r.append(mk("td", l), mk("td", VF.inr(pr.r[k]))); t.append(r); });
-  el.append(t);
+  el.append(t, mk("p", "Disclaimer: " + DISC_SHORT));
 }
 
 function App({ initial, onLock }) {
