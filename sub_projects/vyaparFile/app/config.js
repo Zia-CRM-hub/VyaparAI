@@ -1,7 +1,5 @@
-// Deployment settings. Paste your Google Apps Script web app URL here after following backend/SETUP.md.
-// Example: API_URL: "https://script.google.com/macros/s/AKfycb.../exec"
-// While API_URL is empty: on your own computer the app runs in test mode (OTP code 123456, nothing is sent);
-// on a public website the filing steps stay locked, because no phone can be verified.
+// Deployment settings. API_URL is the Google Apps Script web app that verifies phones and saves customers (see backend/SETUP.md).
+// Leave it empty ("") to run in test mode on your own computer (OTP code 123456, nothing is sent).
 window.VF_CONFIG = {
-  API_URL: "",
+  API_URL: "https://script.google.com/macros/s/AKfycbyivscoITSQbA_0bk64wKJo9wciYSQrO5fZXCN9O2FzAgunmYBENPDL1TezXWV78LxL/exec",
 };
