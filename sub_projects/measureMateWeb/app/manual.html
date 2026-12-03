@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MeasureMate user manual</title>
+<meta name="description" content="How to use MeasureMate as super admin, shop owner, staff member, and what customers receive.">
+<link rel="stylesheet" href="styles.css">
+<script src="theme.js"></script>
+</head>
+<body class="manual">
+<header class="top"><div class="wrap"><a class="brand" href="./" aria-label="Open MeasureMate"><span class="logo"><img class="wordmark" src="assets/measuremate-wordmark.jpg" width="545" height="86" alt="MeasureMate"></span></a><div class="hright"><a class="btn sm primary" href="./">Open the app</a></div></div></header>
+<main class="wrap main doc">
+<h1>MeasureMate user manual</h1>
+<p class="muted">Four short guides: the <a href="#super">Super admin</a> (platform owner), the <a href="#owner">Shop owner</a> (shop admin), the <a href="#staff">Staff user</a>, and the <a href="#customer">Customer</a>. Pick yours.</p>
+
+<section class="card"><h2>Before you start</h2>
+<ul>
+<li><b>Try it safely first.</b> The public site runs in <b>demo mode</b>: sample data stays in your own browser and nothing is sent anywhere. Demo codes: platform admin <b>super-demo-1</b>; shop <b>S0001</b> with code <b>OWNER-2468</b> (owner) or <b>STAFF-1357</b> (staff).</li>
+<li><b>Who signs in how.</b> Super admin: <i>Platform admin sign-in</i> link on the sign-in page, then the admin code. Owner and staff: <b>Shop ID</b> (like S0001) plus <b>access code</b> (like ABCD-EFGH). Capitals, dashes and spaces do not matter.</li>
+<li><b>Wrong code five times</b> locks that sign-in for 10 minutes. Wait, then try again.</li>
+<li><b>Signed out after 30 minutes</b> without activity. Your work is saved as you go.</li>
+<li>Works on a phone, tablet or computer. Use the <b>moon</b> icon for dark theme.</li>
+</ul></section>
+
+<section class="card" id="super"><h2>1. Super admin guide (platform owner)</h2>
+<p>You run the platform: you create shops, give owners their sign-in, decide which features each shop has, and see everything. Nothing you do deletes data.</p>
+
+<h3>Sign in</h3>
+<ol><li>Open the site, click <b>Platform admin sign-in</b> under the Sign in button.</li><li>Enter your admin code (the <b>SUPER_CODE</b> you set in Apps Script). Press <b>Sign in</b>.</li></ol>
+<p>To change the admin code, edit <b>SUPER_CODE</b> in the Apps Script project settings. Every admin session ends at once.</p>
+
+<h3>Overview tab</h3>
+<ul><li>Tiles: shops, customers, active orders, money collected (30 days and all time) and money still to collect.</li>
+<li><b>Needs attention</b> lists shops that are switched off, whose plan ends within 14 days or has ended, with many overdue orders, or where nobody signed in for 30 days. Click one to open it.</li>
+<li>The shop table shows each shop's numbers. Press <b>Refresh figures</b> to recalculate (it goes one shop at a time).</li></ul>
+
+<h3>Create a shop and hand it over</h3>
+<ol>
+<li><b>Shops &gt; New shop</b> (or <b>Create a shop</b> on Overview).</li>
+<li>Fill in shop name, owner name, owner mobile (for WhatsApp), optional owner email and optional <b>plan ends on</b> date.</li>
+<li>Choose the <b>features</b> and the <b>limits</b> (how many staff users, how many customers; 0 means none or no limit).</li>
+<li>Press <b>Create shop and show owner code</b>. This makes the shop's own private Google Sheet.</li>
+<li>The next screen shows the <b>Shop ID</b> and the owner's <b>access code, once only</b>. Press <b>Copy message</b> or <b>Send on WhatsApp</b> and send it to the owner right away.</li>
+<li>The owner signs in and must choose their own code. After that, nobody (including you) can see it.</li></ol>
+<div class="note warn">The code cannot be shown again. If it is lost, open the shop and press <b>New code</b> next to the owner.</div>
+
+<h3>Manage a shop (Shops &gt; click the shop)</h3>
+<table class="t"><thead><tr><th>Section</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Open the shop (support mode)</td><td>Work inside the shop as its owner, with every feature on, for 2 hours. A purple bar reminds you; press <b>Back to platform admin</b> to leave. Every use is recorded.</td></tr>
+<tr><td>Open its Google Sheet</td><td>Opens the shop's raw data in Google Sheets.</td></tr>
+<tr><td>Access control</td><td><b>Switch off</b>: everyone in the shop is signed out immediately and cannot sign in. <b>Close shop</b>: same, for a shop that has left. <b>Switch on</b> restores it. <b>Plan ends on</b>: sign-in stops after that date.</td></tr>
+<tr><td>Features and limits</td><td>Tick or untick measurements, orders, payments, WhatsApp, print slips, CSV export, reports and staff access. Payments need Orders. Press <b>Save</b>; it takes effect the next time the shop opens or refreshes the app. Turning something off hides it; data is kept.</td></tr>
+<tr><td>Team and access codes</td><td>Add owners or staff, edit staff permissions, <b>New code</b> (old code stops, person signed out), <b>Switch off / on</b> a person.</td></tr>
+<tr><td>Shop profile</td><td>Name, owner details and your private notes.</td></tr>
+<tr><td>Recent activity</td><td>The latest audit entries for this shop.</td></tr></tbody></table>
+
+<h3>Customers, Money and Reports tabs</h3>
+<ul><li><b>Customers</b>: customers from every shop with orders, amount billed and balance. Search by name or phone, filter by shop, download CSV.</li>
+<li><b>Money</b>: every payment across shops. Filter by shop, method, dates or customer; see totals; download CSV.</li>
+<li><b>Reports</b>: pick all shops or one. Money in over six months, collected and still-to-collect by shop, how customers pay, orders by status, best customers, biggest balances. Three CSV downloads.</li>
+<li>The first time you open these tabs the app loads each shop one by one; a blue bar shows progress.</li></ul>
+
+<h3>Backend tab</h3>
+<ul><li><b>Google Sheets</b>: a link to the <b>MeasureMate Control</b> sheet (shops, users, audit) and to every shop's data sheet.</li>
+<li><b>Audit log</b>: who did what and when (sign-ins, shop and user changes, code resets, support mode). Filter by shop; download CSV. Codes are never in the log.</li></ul>
+<div class="note info">Customer details are personal data. Open shop data only when you need to, and protect the Google account with 2-step verification.</div>
+</section>
+
+<section class="card" id="owner"><h2>2. Shop owner guide (shop admin)</h2>
+<p>You run one shop. You see everything in it that the platform has switched on, and you can add staff.</p>
+
+<h3>First sign-in</h3>
+<ol><li>Open the site. Enter your <b>Shop ID</b> and the <b>access code</b> you were sent. Tick <i>Keep me signed in</i> only on your own device.</li>
+<li>You are asked to <b>choose your own access code</b>: at least 8 letters and numbers, with at least one letter and one number. Type it twice. Remember it; it cannot be looked up.</li></ol>
+
+<h3>Daily work</h3>
+<table class="t"><thead><tr><th>Tab</th><th>Use it to</th></tr></thead><tbody>
+<tr><td>Home</td><td>See active orders, overdue, due in 3 days, ready to collect and balance to collect. Tap a tile or row to open it.</td></tr>
+<tr><td>Customers</td><td>Search by name or phone. <b>Add customer</b> with name, mobile, email, address, notes. Open a customer to see measurements and orders, edit, WhatsApp, or delete (only if they have no orders).</td></tr>
+<tr><td>Measurements</td><td>Inside a customer: <b>Add</b> or <b>Update (new version)</b>. Choose garment and inches or cm. Every save is a new version; old versions stay in History.</td></tr>
+<tr><td>Orders</td><td><b>New order</b>: pick the customer, add items (garment, quantity, rate), delivery and trial dates, optional advance and how it was paid. Open an order to change status (Received, Cutting, Stitching, Trial, Ready, Delivered, Cancelled), add payments, <b>Print slip</b> or send a <b>WhatsApp update</b>.</td></tr>
+<tr><td>Reports</td><td>Totals, money in over six months, how customers pay, best customers, balances to collect. CSV downloads where allowed.</td></tr>
+<tr><td>Settings</td><td>Shop details for slips, team, exports, your access code, theme and sign out.</td></tr></tbody></table>
+<p class="muted">Tabs you cannot see are switched off for your shop by the platform. Ask MeasureMate support if you need them.</p>
+
+<h3>Add and manage staff</h3>
+<ol><li><b>Settings &gt; Team and access codes &gt; Add person</b>. Enter the name.</li>
+<li>Tick what they may also do: <b>record and remove payments</b>, <b>delete customers and orders</b>, <b>export CSV</b>. Customers, measurements and orders are always allowed.</li>
+<li>Press <b>Create and show code</b>. Send the Shop ID and code using <b>Copy message</b> or <b>WhatsApp</b>. It is shown once.</li>
+<li>Later: <b>Edit</b> permissions, <b>New code</b> (they are signed out and get a fresh code), <b>Switch off</b> when someone leaves.</li></ol>
+<p>You can add as many staff as your plan allows (shown as an error if you reach the limit).</p>
+
+<h3>Keep it safe</h3>
+<ul><li>Never share your code. Give each person their own.</li><li>Change your code under <b>Settings &gt; My access code</b> if you think someone has seen it.</li><li>Always <b>Sign out</b> on shared devices.</li></ul>
+</section>
+
+<section class="card" id="staff"><h2>3. Staff user guide</h2>
+<p>You work in one shop with your own code. Your owner decides what you can do.</p>
+<ol><li>Open the site. Enter the <b>Shop ID</b> and the code your owner sent.</li>
+<li>Choose your own code (8+ letters and numbers, at least one of each). Use it from now on.</li></ol>
+<h3>What you can do</h3>
+<ul><li><b>Customers</b>: add and edit customers; search; WhatsApp them (if switched on).</li>
+<li><b>Measurements</b>: save and update. Updating makes a new version; nothing is overwritten.</li>
+<li><b>Orders</b>: create orders, change the status as work moves along, edit dates and notes, print slips (if switched on).</li>
+<li><b>Payments</b> and <b>delete</b> buttons appear only if the owner allowed them. If a button is missing, ask the owner.</li></ul>
+<h3>What you will not see</h3>
+<p>Team, shop details, reports and (unless allowed) CSV exports. This is normal.</p>
+<h3>Good habits</h3>
+<ul><li>Confirm measurements with the customer before saving.</li><li>Update the order status each time work moves on: customers get accurate WhatsApp updates.</li><li>If you forget your code, ask the owner for a new one. If someone else knows your code, change it under <b>Settings &gt; My access code</b>.</li><li>Sign out when you leave the counter.</li></ul>
+</section>
+
+<section class="card" id="customer"><h2>4. Customer guide</h2>
+<p>Customers do not need an account or an app. The shop looks after everything; this is what you can expect.</p>
+<ul>
+<li><b>Your details</b> (name, mobile, address, notes) and <b>measurements</b> are kept by the shop so your next order fits. Each time you are re-measured, a new version is saved; the old one is kept.</li>
+<li><b>Order slip</b>: a printed slip with your order number, items, delivery date, total, amount paid and balance.</li>
+<li><b>WhatsApp updates</b>: if the shop sends them, you may get a message when your order is received, ready for a trial, or ready to collect, with the balance to pay. Reply or call the shop with questions.</li>
+<li><b>Payments</b> (cash, UPI, card or bank) are recorded against your order. Ask for the slip or a message showing what you have paid.</li>
+<li><b>Privacy</b>: only the shop's own people can see your details. You can ask the shop to correct them. Your data is not sold or shared with advertisers.</li></ul>
+<div class="note info">Never share an OTP or password with anyone claiming to be MeasureMate. The shop's team signs in with private codes; customers are never asked for one.</div>
+</section>
+
+<section class="card"><h2>Quick answers</h2>
+<table class="t"><thead><tr><th>Problem</th><th>What to do</th></tr></thead><tbody>
+<tr><td>"That Shop ID or access code is not right"</td><td>Check the Shop ID (like S0001) and code. Try again; five wrong tries lock it for 10 minutes.</td></tr>
+<tr><td>"This shop is switched off" or "plan has ended"</td><td>Contact MeasureMate support. Your data is safe.</td></tr>
+<tr><td>I forgot my code</td><td>Staff: ask the owner for <b>New code</b>. Owner: ask the platform admin. Admin: edit SUPER_CODE in Apps Script.</td></tr>
+<tr><td>A feature is missing</td><td>It may be switched off for your shop, or not allowed for your role.</td></tr>
+<tr><td>"Please sign in again"</td><td>Your session ended (idle, code changed, or access changed). Sign in again.</td></tr>
+<tr><td>Figures look old (admin)</td><td>Press <b>Refresh figures</b> on Overview.</td></tr></tbody></table>
+</section>
+</main>
+<footer class="wrap foot"><span>MeasureMate by VyaparAI. Keep your customers' details private.</span></footer>
+</body>
+</html>

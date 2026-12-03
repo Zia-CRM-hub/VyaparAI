@@ -98,3 +98,4 @@ table.t { width:100%; border-collapse:collapse; font-size:14px; } .t th,.t td { 
 @media print { .supportbar { display:none; } }
 @media (max-width:760px) { header.top .wrap { gap:6px; padding:0 10px; } .hright { gap:0; flex:none; } .iconbtn { width:34px; } .logo .wordmark { height:26px; max-width:150px; object-fit:contain; } .admin .hright .pill { display:none; } .brand { min-width:0; } }
 .grid2 > *, .cols > *, .card { min-width:0; } .toolbar > * { min-width:0; }
+.doc { max-width:860px; } .doc h1 { font-size:28px; margin:6px 0 8px; } .doc .card h2 { font-size:22px; } .doc ul, .doc ol { padding-left:22px; margin:0 0 12px; } .doc li { margin:4px 0; } .doc table.t td, .doc table.t th { vertical-align:top; } .doc .note { margin:10px 0; } body.manual .hright { margin-left:auto; }
