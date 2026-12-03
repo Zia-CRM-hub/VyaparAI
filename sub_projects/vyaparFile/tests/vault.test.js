@@ -1,7 +1,7 @@
 // Tests the browser-side encrypted storage (Vault in app/app.js) by running its real source in Node's WebCrypto.
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("fs"), path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "..", "app", "app.js"), "utf8");
-const part = src.slice(src.indexOf("const CAN_CRYPTO"), src.indexOf("const maskPan"));
+const part = src.slice(src.indexOf("const CAN_CRYPTO"), src.indexOf("// ---------- phone verification"));
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const build = () => { const ls = mem(), ss = mem(); const { Vault } = new Function("window", "localStorage", "sessionStorage", "crypto", "btoa", "atob", "TextEncoder", "TextDecoder", "Uint8Array", part + "\nreturn { Vault };")({ crypto: globalThis.crypto }, ls, ss, globalThis.crypto, btoa, atob, TextEncoder, TextDecoder, Uint8Array); return { Vault, ls }; };
 const data = { profile: { pan: "ABCPS1234K", name: "Rahul Sharma" }, salary: { gross: 1440000 } };
