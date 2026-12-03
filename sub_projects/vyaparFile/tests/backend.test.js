@@ -36,7 +36,7 @@ function makeEnv(props = {}) {
   return { ctx, sent, rows, post, otpFromWhatsApp, P };
 }
 const WA = { WA_TOKEN: "tok", WA_PHONE_ID: "123" };
-const send = (e, extra = {}) => e.post({ action: "send", name: "Rahul Sharma", phone: "98765 43210", channel: "whatsapp", consent: true, ...extra });
+const send = (e, extra = {}) => e.post({ action: "send", name: "Rahul Sharma", phone: "98765 43210", channel: "whatsapp", consent: true, terms: true, ...extra });
 
 test("full flow: send, verify, row saved with name and phone only", () => {
   const e = makeEnv(WA); assert.deepEqual(send(e), { ok: true, ttl: 300 });
@@ -46,7 +46,7 @@ test("full flow: send, verify, row saved with name and phone only", () => {
   assert.equal(v.ok, true); assert.equal(v.name, "Rahul Sharma"); assert.ok(v.token);
   assert.equal(e.rows.length, 1);
   const [name, phone, via, , , times, consent, source, plan] = e.rows[0];
-  assert.equal(name, "Rahul Sharma"); assert.equal(phone, "+919876543210"); assert.equal(via, "WhatsApp"); assert.equal(times, 1); assert.match(consent, /^Yes, 20/); assert.equal(source, "salaried"); assert.equal(plan, "");
+  assert.equal(name, "Rahul Sharma"); assert.equal(phone, "+919876543210"); assert.equal(via, "WhatsApp"); assert.equal(times, 1); assert.match(consent, /^Contact \+ disclaimer accepted, 20/); assert.equal(source, "salaried"); assert.equal(plan, "");
   assert.equal(e.rows[0].length, 9);   // exactly the 9 sheet columns: nothing about tax or Form 16
 });
 test("OTP is not stored in plain text and is single use", () => {
@@ -66,7 +66,7 @@ test("validation: name, phone, consent", () => {
   const e = makeEnv(WA);
   assert.equal(send(e, { name: "" }).error, "invalid_name"); assert.equal(send(e, { name: "=HYPERLINK(\"x\")" }).error, "invalid_name"); assert.equal(send(e, { name: "A" }).error, "invalid_name");
   assert.equal(send(e, { phone: "12345" }).error, "invalid_phone"); assert.equal(send(e, { phone: "5876543210" }).error, "invalid_phone");
-  assert.equal(send(e, { consent: false }).error, "consent_required");
+  assert.equal(send(e, { consent: false }).error, "consent_required"); assert.equal(send(e, { terms: false }).error, "terms_required"); assert.equal(send(e, { terms: undefined }).error, "terms_required");
   assert.equal(e.sent.length, 0);
   for (const ok of ["+91 98765-43210", "09876543210", "919876543210", "9123456789"]) assert.equal(send(e, { phone: ok }).ok, true, ok);
 });

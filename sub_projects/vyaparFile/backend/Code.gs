@@ -46,6 +46,7 @@ function handleSend_(p) {
   if (!name) return err_("invalid_name");
   if (!phone) return err_("invalid_phone");
   if (p.consent !== true) return err_("consent_required");
+  if (p.terms !== true) return err_("terms_required");           // must also accept the disclaimer
   var c = cache_(), rlKey = "rl:" + phone, n = Number(c.get(rlKey)) || 0;
   if (n >= CFG.SEND_LIMIT) return err_("too_many");
   if (bumpDaily_() > CFG.DAILY_CAP) return err_("busy");
@@ -120,7 +121,7 @@ function upsertUser_(name, phone, channel, source) {
       var cur = sh.getRange(row, 1, 1, HEADERS.length).getValues()[0];
       sh.getRange(row, 1, 1, 6).setValues([[name, "+91" + phone, via, cur[3], now, (Number(cur[5]) || 0) + 1]]);
     } else {
-      sh.appendRow([name, "+91" + phone, via, now, now, 1, "Yes, " + now.toISOString(), source, ""]);
+      sh.appendRow([name, "+91" + phone, via, now, now, 1, "Contact + disclaimer accepted, " + now.toISOString(), source, ""]);
     }
   } finally { lock.releaseLock(); }
 }
