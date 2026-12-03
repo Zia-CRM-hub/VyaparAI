@@ -68,4 +68,18 @@ export const SUB_PROJECTS: SubProject[] = [
       { name: "Saved returns, payments, subscription plans", vyaparDomain: "Subscription / Admin", phase: 8, status: "planned", note: "See docs/SAAS_PLAN.md" },
     ],
   },
+  {
+    slug: "measuremate-web",
+    name: "MeasureMate Web",
+    folder: "sub_projects/measureMateWeb",
+    summary: "Light, no-server version of MeasureMate for a single tailoring shop: customers, versioned measurements, orders, payments and printable slips, saved to the owner's Google Sheet.",
+    stack: "Single-page React (no build), Google Apps Script + Google Sheets, node:test",
+    status: "Working prototype with a built-in demo mode. Single passcode, single shop. Full multi-tenant version lives in sub_projects/measureMate",
+    features: [
+      { name: "Customers with search and WhatsApp links", vyaparDomain: "Customers", phase: 2, status: "planned", note: "Same model as the full MeasureMate" },
+      { name: "Versioned, immutable measurements (cm/in conversion)", vyaparDomain: "Measurements", phase: 2, status: "planned", note: "Garment templates can seed the system templates" },
+      { name: "Orders, status pipeline, payments, printable slip", vyaparDomain: "Orders / Payments", phase: 3, status: "planned", note: "Statuses match the order workflow" },
+      { name: "Google Sheets storage with passcode login", vyaparDomain: "Tenancy", phase: 9, status: "reference", note: "Replace with real logins and PostgreSQL RLS in the platform" },
+    ],
+  },
 ];

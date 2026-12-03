@@ -8,6 +8,7 @@ Self-contained projects that feed the VyaparAI platform. Each lives in its own f
 | [vyaparSaathi/](vyaparSaathi/) | VyaparSaathi: WhatsApp-channel style compliance companion for small traders, vendors, service providers and tailors who have no legal or finance consultant | TypeScript (pure rule engine), tsx tests | Foundation: 15 draft rules, engine, channel posts, design docs. Rules need CA review before real use |
 
 | [vyaparFile/](vyaparFile/) | VyaparFile: guided income tax and GST filing for salaried people and small vyaparis, with Form 16 auto-read, old vs new regime and step-by-step portal checklists | Single-page React (CDN), pure JS engine, node:test | Working prototype. Rules are draft and need CA review. Does not submit returns yet. SaaS plan in [vyaparFile/docs/SAAS_PLAN.md](vyaparFile/docs/SAAS_PLAN.md) |
+| [measureMateWeb/](measureMateWeb/) | MeasureMate Web: light single-shop version of MeasureMate (customers, versioned measurements, orders, payments) that saves to a Google Sheet | Single-page React, Google Apps Script, node:test | Working prototype with demo mode. Setup in [measureMateWeb/backend/SETUP.md](measureMateWeb/backend/SETUP.md) |
 
 ## Adding a sub-project
 

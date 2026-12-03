@@ -1,0 +1,11 @@
+{
+  "name": "@vyaparai/measuremate-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MeasureMate: customers, versioned measurements, orders and payments for tailors. React front end, Google Sheets storage.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/logic.test.js tests/backend.test.js"
+  }
+}
