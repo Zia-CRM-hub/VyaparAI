@@ -50,6 +50,75 @@ const Vault = {
   lockKey() { this.key = null; },
   remove() { try { localStorage.removeItem(this.KEY); } catch {} this.key = null; this.salt = null; },
 };
+// ---------- phone verification (name + OTP) ----------
+// Talks to the Google Apps Script in backend/Code.gs. Only name, phone and consent are sent. No tax data ever is.
+const VCFG = window.VF_CONFIG || {};
+const DEMO = !VCFG.API_URL && ["", "localhost", "127.0.0.1", "[::1]"].includes(location.hostname);   // local testing only: code 123456
+const ERR = { invalid_name: "Please enter your full name (letters only).", invalid_phone: "Enter a valid 10-digit Indian mobile number.", consent_required: "Please tick the box to agree.", too_many: "Too many codes requested. Please wait 10 minutes and try again.", busy: "We are very busy right now. Please try again later.", send_failed: "We could not send the code. Try the other option (WhatsApp or SMS).", wrong_code: "That code is not right. Please check and try again.", expired: "The code has expired. Please ask for a new one.", locked: "Too many wrong tries. Please ask for a new code.", network: "No connection. Please check your internet and try again.", not_configured: "Phone verification is being set up. Please check back soon.", server_error: "Something went wrong. Please try again.", invalid_code: "Enter the 6-digit code.", invalid_token: "Please verify again." };
+async function api(action, body) {
+  if (!VCFG.API_URL) {
+    if (!DEMO) return { ok: false, error: "not_configured" };
+    await new Promise((r) => setTimeout(r, 350));
+    if (action === "send") return { ok: true, ttl: 300, demo: true };
+    if (action === "verify") return String(body.otp) === "123456" ? { ok: true, name: body.name, token: "demo.0.demo", exp: Math.floor(Date.now() / 1000) + 86400 * 30 } : { ok: false, error: "wrong_code" };
+    return { ok: true };
+  }
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(VCFG.API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, ...body }), signal: ctl.signal, redirect: "follow", credentials: "omit", referrerPolicy: "no-referrer" });
+    return await r.json();
+  } catch { return { ok: false, error: "network" }; } finally { clearTimeout(timer); }
+}
+const UserStore = {
+  KEY: "vf-user-v1",
+  get() { try { const u = JSON.parse(localStorage.getItem(this.KEY)); if (u && u.token && u.exp > Date.now() / 1000) return u; } catch {} return null; },
+  set(u) { try { localStorage.setItem(this.KEY, JSON.stringify(u)); } catch {} },
+  clear() { try { localStorage.removeItem(this.KEY); } catch {} },
+};
+const normPhone = (raw) => { let d = String(raw || "").replace(/[\s\-()]/g, ""); if (/^\+?91\d{10}$/.test(d)) d = d.replace(/^\+?91/, ""); else if (/^0\d{10}$/.test(d)) d = d.slice(1); return /^[6-9]\d{9}$/.test(d) ? d : ""; };
+const validName = (n2) => /^[A-Za-z\u00C0-\u024F\u0900-\u097F][A-Za-z\u00C0-\u024F\u0900-\u097F .'\-]{1,59}$/.test(String(n2 || "").replace(/\s+/g, " ").trim());
+const maskPhone = (p) => (p ? "+91 " + p.slice(0, 2) + "XXXXX" + p.slice(-3) : "");
+
+function VerifyCard({ onDone, defaultName, source }) {
+  const [stage, setStage] = useState("form"), [name, setName] = useState(defaultName || ""), [phone, setPhone] = useState(""), [channel, setChannel] = useState("whatsapp"), [consent, setConsent] = useState(false);
+  const [otp, setOtp] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [wait, setWait] = useState(0), [hp, setHp] = useState("");
+  useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
+  const p10 = normPhone(phone), off = !VCFG.API_URL && !DEMO;
+  const send = async () => {
+    setErr("");
+    if (!validName(name)) return setErr(ERR.invalid_name);
+    if (!p10) return setErr(ERR.invalid_phone);
+    if (!consent) return setErr(ERR.consent_required);
+    setBusy(true); const r = await api("send", { name: name.trim(), phone: p10, channel, consent: true, website: hp }); setBusy(false);
+    if (!r.ok) return setErr(ERR[r.error] || ERR.server_error);
+    setStage("code"); setOtp(""); setWait(30);
+  };
+  const verify = async () => {
+    setErr(""); if (otp.length !== 6) return setErr(ERR.invalid_code);
+    setBusy(true); const r = await api("verify", { phone: p10, otp, name: name.trim(), source: source || "web" }); setBusy(false);
+    if (!r.ok) { if (r.error === "expired" || r.error === "locked") { setStage("form"); } return setErr(ERR[r.error] || ERR.server_error); }
+    onDone({ name: r.name || name.trim(), phone: maskPhone(p10), token: r.token, exp: r.exp });
+  };
+  const Seg = ({ v, label }) => html`<button type="button" class=${"seg" + (channel === v ? " on" : "")} onClick=${() => setChannel(v)} aria-pressed=${channel === v}>${label}</button>`;
+  return html`<div class="card gate"><div class="gate-ic"><${Icon} n="shield" size=${26} /></div>
+    <h2>${stage === "form" ? "Verify your number to start filing" : "Enter the 6-digit code"}</h2>
+    <p>${stage === "form" ? "Your tax calculation is ready. Tell us who you are and we will unlock your step-by-step filing guide. It takes about 30 seconds." : "We sent a code on " + (channel === "sms" ? "SMS" : "WhatsApp") + " to +91 " + p10.slice(0, 2) + "XXXXX" + p10.slice(-3) + "."}</p>
+    ${DEMO ? html`<${Note} kind="warn">Test mode on this computer: use the code <b>123456</b>. No message is sent.<//>` : off ? html`<${Note} kind="warn">Phone verification is being set up. Please check back soon.<//>` : null}
+    ${stage === "form" ? html`<div>
+      <${Text} label="Your full name" value=${name} autocomplete="name" maxlength="60" placeholder="As on your PAN card" onChange=${setName} />
+      <label class="fld"><span class="lbl">Mobile number</span><div class="phone"><span>+91</span><input type="text" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="98765 43210" value=${phone} onInput=${(e) => setPhone(e.target.value.replace(/[^0-9 ]/g, ""))} /></div></label>
+      <${Field} group=${true} label="Send my code on"><div class="segs"><${Seg} v="whatsapp" label="WhatsApp" /><${Seg} v="sms" label="SMS" /></div><//>
+      <input type="text" name="website" value=${hp} onInput=${(e) => setHp(e.target.value)} tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" />
+      <${Check} checked=${consent} onChange=${setConsent}>I agree that VyaparAI may store my name and mobile number to verify me and to contact me about my filing. My tax details are never sent.<//>
+      ${err ? html`<${Note} kind="bad">${err}<//>` : null}
+      <button class="btn primary lg" style="width:100%" onClick=${send} disabled=${busy || off}>${busy ? "Sending..." : "Send code"}</button></div>` : html`<div>
+      <${Field} label="Verification code"><input class="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------" autoFocus value=${otp} onInput=${(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} onKeyDown=${(e) => e.key === "Enter" && verify()} /><//>
+      ${err ? html`<${Note} kind="bad">${err}<//>` : null}
+      <button class="btn primary lg" style="width:100%" onClick=${verify} disabled=${busy || otp.length !== 6}>${busy ? "Checking..." : "Verify and continue"}</button>
+      <p style="margin:14px 0 0;display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn sm" onClick=${send} disabled=${busy || wait > 0}>${wait > 0 ? "Resend in " + wait + "s" : "Resend code"}</button><button class="btn sm ghost" onClick=${() => { setStage("form"); setErr(""); }}>Change number or method</button></p></div>`}
+    <p class="gate-note"><${Icon} n="lock" size=${14} /> Only your name and number are shared. Your Form 16 and tax figures stay on your device.</p></div>`;
+}
+
 const maskPan = (p) => (p && p.length >= 10 ? p.slice(0, 5) + "\u2022\u2022\u2022\u2022" + p.slice(-1) : p || "-");
 function useTheme() { const [t, setT] = useState(() => document.documentElement.getAttribute("data-theme") || "light"); const flip = () => { const nx = t === "dark" ? "light" : "dark"; document.documentElement.setAttribute("data-theme", nx); try { localStorage.setItem("vf-theme", nx); } catch {} setT(nx); }; return [t, flip]; }
 
@@ -357,17 +426,18 @@ function Live({ d }) {
 }
 const SCREENS = { profile: Profile, form16: Form16Step, income: Income, business: BusinessStep, deductions: Deductions, compare: Compare, review: Review, guide: Guide, gprofile: GProfile, gsales: GSales, gbuy: GBuy, gsummary: GSummary, gguide: GGuide };
 
-function Wizard({ d, set, update, go, exit }) {
+function Wizard({ d, set, update, go, exit, user, onVerified }) {
   const flow = FLOWS[d.path], cur = flow[d.step] || flow[0], Screen = SCREENS[cur[0]], last = d.step === flow.length - 1;
+  const gated = (cur[0] === "guide" || cur[0] === "gguide") && !user;       // filing steps need a verified name and phone
   const pct = Math.round(((d.step + 1) / flow.length) * 100), left = Math.max(1, (flow.length - d.step - 1) * 2);
   useEffect(() => { window.scrollTo(0, 0); }, [d.step]);
   return html`<div class="wrap"><div class="wizhead"><div class="wizmeta"><span>Step ${d.step + 1} of ${flow.length}: <b>${cur[1]}</b></span><span>${last ? "Last step" : "About " + left + " min left"}</span></div>
       <div class="track" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${pct}><div class="fill" style=${"width:" + pct + "%"}></div></div></div>
     <div class="layout">
       <ol class="steps" aria-label="Steps">${flow.map(([k, label], i) => html`<li key=${k} aria-current=${i === d.step ? "step" : null} class=${i === d.step ? "on" : i < d.step ? "done" : ""} onClick=${() => i < d.step && go(i)}><span class="n">${i < d.step ? html`<${Icon} n="check" size=${14} />` : i + 1}</span><span class="t">${label}</span></li>`)}</ol>
-      <div class="enter" key=${cur[0]}><${Screen} d=${d} set=${set} update=${update} />
-        <div class="nav"><button class="btn" onClick=${() => (d.step === 0 ? exit() : go(d.step - 1))}>\u2190 ${d.step === 0 ? "Home" : "Back"}</button>${last ? html`<button class="btn primary" onClick=${exit}>Done</button>` : html`<button class="btn primary" onClick=${() => go(d.step + 1)}>Continue \u2192</button>`}</div></div>
-      <div class="side"><${Live} d=${d} /><div class="secure"><${Icon} n="lock" size=${18} /><span>Your details stay on this device. Nothing is sent to any server.</span></div></div></div>
+      <div class="enter" key=${cur[0] + (gated ? "-gate" : "")}>${gated ? html`<${VerifyCard} onDone=${onVerified} defaultName=${d.profile.name} source=${d.path} />` : html`<${Screen} d=${d} set=${set} update=${update} />`}
+        <div class="nav"><button class="btn" onClick=${() => (d.step === 0 ? exit() : go(d.step - 1))}>\u2190 ${d.step === 0 ? "Home" : "Back"}</button>${gated ? null : last ? html`<button class="btn primary" onClick=${exit}>Done</button>` : html`<button class="btn primary" onClick=${() => go(d.step + 1)}>Continue \u2192</button>`}</div></div>
+      <div class="side"><${Live} d=${d} /><div class="secure"><${Icon} n="lock" size=${18} /><span>Your tax details stay on this device. Only your name and phone are shared, to verify you.</span></div></div></div>
     <div class="mbar"><span>${d.path === "gst" ? "GST payable" : "Tax estimate"}</span><b><${MiniLive} d=${d} /></b></div></div>`;
 }
 function MiniLive({ d }) { if (d.path === "gst") return inr(VF.computeGst(d.gst).total); const { r } = useResult(d); return (r.payable > 0 ? "Pay " : "Refund ") + inr(Math.abs(r.payable)); }
@@ -382,70 +452,44 @@ function Pricing({ back }) {
     </div><p class="foot">Prices are placeholders and may change before launch.</p><button class="btn" onClick=${back}>← Back</button></div>`;
 }
 
-const HeroArt = () => html`<svg viewBox="0 0 440 400" role="img" aria-label="A Form 16 turning into a tax summary">
-  <defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#14b8a6" /><stop offset="1" stopColor="#0f766e" /></linearGradient></defs>
-  <rect x="30" y="36" width="250" height="324" rx="20" fill="#fff" />
-  <rect x="54" y="66" width="104" height="14" rx="7" fill="#0b2545" /><rect x="54" y="94" width="176" height="9" rx="4.5" fill="#d5deea" /><rect x="54" y="114" width="150" height="9" rx="4.5" fill="#d5deea" />
-  <rect x="54" y="150" width="200" height="1.5" fill="#e2e8f1" /><rect x="54" y="170" width="90" height="9" rx="4.5" fill="#b7c5d9" /><rect x="190" y="170" width="64" height="9" rx="4.5" fill="#0b2545" />
-  <rect x="54" y="196" width="90" height="9" rx="4.5" fill="#b7c5d9" /><rect x="200" y="196" width="54" height="9" rx="4.5" fill="#0b2545" /><rect x="54" y="222" width="90" height="9" rx="4.5" fill="#b7c5d9" /><rect x="196" y="222" width="58" height="9" rx="4.5" fill="#0b2545" />
-  <rect x="54" y="262" width="200" height="64" rx="14" fill="#e3f6f3" /><text x="70" y="288" fontSize="12" fill="#0b7a70" fontWeight="700">FORM 16 READ</text><text x="70" y="312" fontSize="17" fill="#0b2545" fontWeight="800">10 of 11 fields found</text>
-  <rect x="196" y="110" width="214" height="236" rx="22" fill="url(#hg)" />
-  <text x="218" y="150" fontSize="14" fill="#d9fbf6">Estimated refund</text><text x="218" y="194" fontSize="38" fontWeight="800" fill="#fff">\u20B936,100</text>
-  <rect x="218" y="214" width="170" height="1.5" fill="#fff" opacity=".35" /><text x="218" y="242" fontSize="13" fill="#d9fbf6">New regime saves</text><text x="218" y="266" fontSize="20" fontWeight="800" fill="#fff">\u20B935,910</text>
-  <rect x="218" y="288" width="116" height="34" rx="17" fill="#fff" /><text x="240" y="310" fontSize="14" fontWeight="800" fill="#0b7a70">Ready to file</text>
-  <circle cx="372" cy="70" r="34" fill="#f59e0b" /><text x="372" y="82" fontSize="34" fontWeight="800" fill="#fff" textAnchor="middle">\u20B9</text>
-  <circle cx="64" cy="354" r="28" fill="#0b2545" stroke="#5eead4" strokeWidth="3" /><path d="M52 354l9 9 15-17" fill="none" stroke="#5eead4" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-</svg>`;
-
 function Landing({ start, pricing, security }) {
-  const Path = ({ k, icon, t, p, tag }) => html`<button class="path" onClick=${() => start(k)}><span class="path-ic"><${Icon} n=${icon} size=${26} /></span><h3>${t}</h3><p>${p}</p><span class="go">${tag} <${Icon} n="arrow" size=${16} /></span></button>`;
-  const Feat = ({ icon, t, p }) => html`<div class="feat"><span class="feat-ic"><${Icon} n=${icon} size=${22} /></span><b>${t}</b><p>${p}</p></div>`;
+  const Path = ({ k, icon, t, p }) => html`<button class="path" onClick=${() => start(k)}><span class="path-ic"><${Icon} n=${icon} size=${26} /></span><h3>${t}</h3><p>${p}</p><span class="go">Start <${Icon} n="arrow" size=${16} /></span></button>`;
   const Step = ({ i, t, p }) => html`<div class="tile"><span class="num">${i}</span><b>${t}</b><p>${p}</p></div>`;
   return html`<div>
-    <section class="hero"><div class="wrap hero-grid"><div>
-      <span class="eyebrow"><${Icon} n="shield" size=${14} /> Private by design. Works on your own device.</span>
-      <h1>File income tax and GST with confidence.</h1>
-      <p class="lead">Upload your Form 16, see your tax under both regimes, and follow clear steps to finish filing. Made for salaried people and small vyaparis.</p>
-      <div class="hero-cta"><button class="btn primary lg" onClick=${() => start("salaried")}>Start with Form 16 <${Icon} n="arrow" size=${18} /></button><button class="btn light lg" onClick=${() => document.getElementById("paths").scrollIntoView({ behavior: "smooth" })}>See all options</button></div>
-      <ul class="hero-points"><li><${Icon} n="check" size=${16} /> No sign-up</li><li><${Icon} n="check" size=${16} /> Form 16 read in seconds</li><li><${Icon} n="check" size=${16} /> ${VF.FY.fy}</li></ul></div>
-      <div class="hero-art"><${HeroArt} /></div></div></section>
-    <div class="wrap"><div class="paths" id="paths">
-      <${Path} k="salaried" icon="briefcase" t="I am a salaried person" p="Upload Form 16. We fill your salary, deductions and TDS, then guide you to file ITR-1." tag="Start" />
-      <${Path} k="business" icon="store" t="I run a shop or business" p="Presumptive tax (ITR-4) for traders and professionals. No books needed." tag="Start" />
-      <${Path} k="gst" icon="receipt" t="I need to file GST" p="Work out your GSTR-3B: tax on sales, input credit and cash to pay." tag="Start" /></div>
-    <div class="trust"><span><${Icon} n="lock" size=${18} /> Data stays on your device</span><span><${Icon} n="scale" size=${18} /> Old vs new regime compared</span><span><${Icon} n="zap" size=${18} /> Works offline once loaded</span><span><${Icon} n="file" size=${18} /> ${VF.FY.ay}</span></div>
-    <div class="sec"><h2>How it works</h2><p class="sub">Four short steps. You check every number before anything is final.</p><div class="grid4"><${Step} i="1" t="Tell us about you" p="A few plain questions. No tax jargon." /><${Step} i="2" t="Upload or type" p="Form 16 is read on your device. Fix anything we missed." /><${Step} i="3" t="Compare and choose" p="Old and new regime side by side, with the saving shown." /><${Step} i="4" t="File with a checklist" p="Each portal click explained, with figures you can copy." /></div></div>
-    <div class="sec"><h2>Built to be trusted</h2><p class="sub">Tax data is personal. We built the app so it never needs to leave your device.</p><div class="grid4">
-      <${Feat} icon="lock" t="Private by design" p="Your Form 16 is read inside your browser. No account, no upload, no tracking." />
-      <${Feat} icon="key" t="Optional encryption" p="Save your work behind a passcode, locked with AES-256 encryption." />
-      <${Feat} icon="shield" t="Hardened app" p="Strict content policy, checked uploads and an auto-clear after 15 idle minutes." />
-      <${Feat} icon="info" t="Honest about limits" p="We tell you when you need ITR-2 or 3, or a CA." /></div>
-      <button class="btn" onClick=${security}><${Icon} n="shield" size=${16} /> How we protect your data</button> <button class="btn ghost" onClick=${pricing}>Planned pricing</button></div>
-    <div class="sec faq"><h2>Common questions</h2>
-      <details><summary>Can VyaparFile file my return for me?</summary><p>Not yet. It prepares your figures and guides each step, and you submit on the official portal. Direct filing needs a licensed intermediary, which is on our roadmap.</p></details>
-      <details><summary>Is my Form 16 uploaded anywhere?</summary><p>No. The PDF is read inside your browser. This page is not allowed to contact any other server.</p></details>
-      <details><summary>Which returns does it cover?</summary><p>ITR-1 for salaried people and ITR-4 for presumptive business income, plus GSTR-3B workings. If you have capital gains or foreign assets we point you to a CA.</p></details>
-      <details><summary>Are the tax rules checked?</summary><p>They follow ${VF.FY.fy} but are still waiting for a CA review. Treat the numbers as a careful draft and verify before you submit.</p></details></div>
-    <p class="foot">VyaparFile is a preparation and guidance tool, not tax advice and not a registered e-filing intermediary. Always verify figures on the official portals before submitting.</p></div></div>`;
+    <section class="bannersec"><div class="wrap"><div class="banner"><img src="assets/banner.jpg" width="1400" height="933" alt="VyaparAI: file GST and taxes, made easier for you" fetchpriority="high" /></div>
+      <div class="paths" id="paths">
+        <${Path} k="salaried" icon="briefcase" t="I am a salaried person" p="Upload Form 16. We fill your salary, deductions and TDS, then guide you to file ITR-1." />
+        <${Path} k="business" icon="store" t="I run a shop or business" p="Simple tax for traders and professionals (ITR-4). No books needed." />
+        <${Path} k="gst" icon="receipt" t="I need to file GST" p="Work out your GSTR-3B: tax on sales, input credit and cash to pay." /></div></div></section>
+    <div class="wrap">
+      <div class="trust"><span><${Icon} n="lock" size=${18} /> Tax details stay on your device</span><span><${Icon} n="scale" size=${18} /> Old vs new regime compared</span><span><${Icon} n="check" size=${18} /> Free to try</span><span><${Icon} n="file" size=${18} /> ${VF.FY.ay}</span></div>
+      <div class="sec"><h2>How it works</h2><div class="grid4"><${Step} i="1" t="Tell us about you" p="A few plain questions. No tax jargon." /><${Step} i="2" t="Upload or type" p="Your Form 16 is read on your device." /><${Step} i="3" t="Compare" p="Old and new regime side by side." /><${Step} i="4" t="File" p="Verify your number, then follow the checklist." /></div></div>
+      <div class="sec about"><div><h2>Part of VyaparAI</h2><p class="sub">VyaparAI is a multi-business support app for small businesses: customers, orders, inventory, sales, payments and now tax filing.</p><button class="btn" onClick=${security}><${Icon} n="shield" size=${16} /> How we protect your data</button> <button class="btn ghost" onClick=${pricing}>Planned pricing</button></div><img class="emblem" src="assets/emblem.jpg" width="900" height="900" loading="lazy" alt="VyaparAI serves every kind of small business" /></div>
+      <div class="sec faq"><h2>Common questions</h2>
+        <details><summary>Can VyaparFile file my return for me?</summary><p>Not yet. It prepares your figures and guides each step. You submit on the official portal.</p></details>
+        <details><summary>Is my Form 16 uploaded anywhere?</summary><p>No. It is read inside your browser. We only ask for your name and mobile number, to verify you before the filing steps.</p></details>
+        <details><summary>Are the tax rules checked?</summary><p>They follow ${VF.FY.fy} but are still awaiting a CA review. Treat the numbers as a careful draft and verify before you submit.</p></details></div>
+      <p class="foot">VyaparFile is a preparation and guidance tool, not tax advice and not a registered e-filing intermediary. Always verify figures on the official portals before submitting.</p></div></div>`;
 }
 
-function SecurityView({ prot, protect, unprotect, clear, back }) {
+function SecurityView({ prot, protect, unprotect, clear, back, user, signOut, deleteContact }) {
   const [a, setA] = useState(""), [b, setB] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const submit = async () => { if (a.length < 6) return setErr("Use at least 6 characters."); if (a !== b) return setErr("The two passcodes do not match."); setBusy(true); try { await protect(a); setA(""); setB(""); setErr(""); } catch { setErr("This browser could not set up encryption."); } setBusy(false); };
   const Item = ({ icon, t, p }) => html`<div class="feat"><span class="feat-ic"><${Icon} n=${icon} size=${22} /></span><b>${t}</b><p>${p}</p></div>`;
-  return html`<div class="wrap sec" style="padding-top:34px"><h1>Security and privacy</h1><p class="sub">What this app does to protect your tax data, and what it cannot do.</p>
+  return html`<div class="wrap sec" style="padding-top:34px"><h1>Security and privacy</h1><p class="sub">What this app does with your data, and what it cannot do.</p>
     <div class="grid4">
-      <${Item} icon="lock" t="Stays on your device" p="All reading and calculation happens in your browser. The page cannot send data anywhere: its security policy only allows this site." />
+      <${Item} icon="lock" t="Tax details stay on your device" p="Your Form 16, income and tax figures are read and calculated in your browser. They are never sent to us." />
+      <${Item} icon="key" t="What we do collect" p="Only your name, mobile number, the time you verified and your consent. We use them to verify you and to contact you about your filing." />
       <${Item} icon="file" t="Safe file reading" p="Form 16 files must be genuine PDFs under 10 MB and 20 pages. The PDF engine runs with script features turned off." />
-      <${Item} icon="key" t="Encrypted if you choose" p="Without a passcode your data lives only in this tab and vanishes when you close it. With a passcode it is encrypted (AES-256-GCM) on this device." />
-      <${Item} icon="zap" t="Auto-clear" p="After 15 minutes of no activity the app clears your data, or locks it if you set a passcode." />
-      <${Item} icon="shield" t="No tracking" p="No cookies, no analytics, no ads, no outside scripts or fonts. All libraries are bundled with the app." />
-      <${Item} icon="trash" t="You are in control" p="Delete everything with one button. PAN is masked on the review screen, printouts and exports." /></div>
-    <div class="card"><h2>Protect saved data with a passcode</h2>
+      <${Item} icon="shield" t="Encrypted if you choose" p="Without a passcode your tax data lives only in this tab. With a passcode it is encrypted (AES-256-GCM) on this device." />
+      <${Item} icon="zap" t="Auto-clear" p="After 15 minutes of no activity the app clears your tax data, or locks it if you set a passcode." />
+      <${Item} icon="trash" t="You are in control" p="Delete your tax data or your contact details at any time. PAN is masked on review screens, printouts and exports." /></div>
+    <div class="card"><h2>Your contact details</h2>${user ? html`<p>Verified as <b>${user.name}</b>, ${user.phone}.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onClick=${signOut}>Sign out on this device</button><button class="btn danger" onClick=${deleteContact}><${Icon} n="trash" size=${16} /> Delete my details from VyaparAI</button></div>` : html`<p style="color:var(--mut)">You have not verified yet. You will be asked just before the filing steps.</p>`}</div>
+    <div class="card"><h2>Protect saved tax data with a passcode</h2>
       ${!CAN_CRYPTO ? html`<${Note} kind="warn">This browser does not support the encryption we use, so saving is switched off. Your data stays in this tab only.<//>` : prot ? html`<${Note} kind="ok">Saved data on this device is <b>encrypted</b>. You will be asked for the passcode when you return.<//><button class="btn" onClick=${unprotect}>Remove passcode and encrypted copy</button>` : html`<p style="color:var(--mut)">Keep your return between visits without leaving it readable on this device. If you forget the passcode we cannot recover your data.</p>
         <div class="cols"><${Field} label="New passcode"><input type="password" autocomplete="new-password" value=${a} onInput=${(e) => setA(e.target.value)} /><//><${Field} label="Repeat passcode"><input type="password" autocomplete="new-password" value=${b} onInput=${(e) => setB(e.target.value)} /><//></div>
         ${err ? html`<${Note} kind="bad">${err}<//>` : null}<button class="btn primary" onClick=${submit} disabled=${busy || !a}>${busy ? "Encrypting..." : "Encrypt and save"}</button>`}</div>
-    <div class="card"><h2>Delete my data</h2><p>Removes everything you entered from this browser, including any encrypted copy.</p><button class="btn danger" onClick=${clear}><${Icon} n="trash" size=${16} /> Delete everything</button></div>
+    <div class="card"><h2>Delete my tax data</h2><p>Removes everything you entered from this browser, including any encrypted copy.</p><button class="btn danger" onClick=${clear}><${Icon} n="trash" size=${16} /> Delete tax data</button></div>
     <${Note} kind="info">No app can protect you from a device that already has malware, or from someone watching your screen. On a shared or public computer, use a private window and delete your data when you finish.<//>
     <button class="btn" onClick=${back}>\u2190 Back</button></div>`;
 }
@@ -475,6 +519,7 @@ function App({ initial, onLock }) {
   const [d, setD] = useState(() => initial || blank());
   const [view, setView] = useState(initial && initial.path ? "wizard" : "home");
   const [prot, setProt] = useState(!!Vault.key);
+  const [user, setUser] = useState(() => UserStore.get());
   const [theme, flipTheme] = useTheme();
   const dRef = useRef(d), saveT = useRef(0);
   dRef.current = d;
@@ -497,12 +542,19 @@ function App({ initial, onLock }) {
   const start = (path) => { setD((p) => (p.path === path ? p : { ...blank(), path, profile: { ...blank().profile, name: p.profile.name, pan: p.profile.pan } })); setView("wizard"); };
   const protect = async (pass) => { await Vault.create(pass, dRef.current); setProt(true); toast("Your saved data is now encrypted."); };
   const unprotect = () => { Vault.remove(); setProt(false); try { sessionStorage.setItem(Vault.SESSION, JSON.stringify(dRef.current)); } catch {} toast("Passcode removed. Data now stays in this tab only.", "warn"); };
-  const clear = () => { if (!confirm("Delete everything you entered on this device?")) return; try { sessionStorage.removeItem(Vault.SESSION); } catch {} Vault.remove(); setProt(false); setD(blank()); setView("home"); toast("Everything was deleted from this device."); };
+  const clear = () => { if (!confirm("Delete everything you entered on this device?")) return; try { sessionStorage.removeItem(Vault.SESSION); } catch {} Vault.remove(); setProt(false); setD(blank()); setView("home"); toast("Your tax data was deleted from this device."); };
+  const onVerified = (u) => { UserStore.set(u); setUser(u); setD((p) => (p.profile.name ? p : upd(p, "profile.name", u.name))); toast("Verified. Your filing steps are unlocked."); };
+  const signOut = () => { UserStore.clear(); setUser(null); toast("Signed out on this device."); };
+  const deleteContact = async () => {
+    if (!user || !confirm("Delete your name and phone number from VyaparAI?")) return;
+    const r = await api("delete", { token: user.token });
+    if (r.ok) { UserStore.clear(); setUser(null); toast("Your details were deleted from VyaparAI."); } else toast("Could not delete right now. Please try again.", "bad");
+  };
   const home = () => setView("home"), back = () => setView(d.path ? "wizard" : "home");
   return html`<div><a class="sr" href="#main">Skip to content</a>
-    <header class="top"><div class="wrap"><button class="brand" onClick=${home} aria-label="VyaparFile home"><span class="logo">\u20B9</span>VyaparFile</button><span class="pill">${VF.FY.ay}</span>
-      <nav><button class="navbtn" onClick=${() => setView("pricing")}>Pricing</button><button class="navbtn" onClick=${() => setView("security")}><${Icon} n=${prot ? "lock" : "shield"} size=${16} /><span class="lbl2">Security</span></button>${d.path ? html`<button class="navbtn" onClick=${() => setView("wizard")}>Continue</button>` : null}<button class="navbtn iconbtn" onClick=${flipTheme} aria-label="Switch colour theme"><${Icon} n=${theme === "dark" ? "sun" : "moon"} size=${18} /></button></nav></div></header>
-    <main id="main">${view === "home" ? html`<${Landing} start=${start} pricing=${() => setView("pricing")} security=${() => setView("security")} />` : view === "pricing" ? html`<${Pricing} back=${back} />` : view === "security" ? html`<${SecurityView} prot=${prot} protect=${protect} unprotect=${unprotect} clear=${clear} back=${back} />` : html`<${Wizard} d=${d} set=${set} update=${update} go=${go} exit=${home} />`}</main></div>`;
+    <header class="top"><div class="wrap"><button class="brand" onClick=${home} aria-label="VyaparAI VyaparFile home"><img class="brandlogo" src="assets/logo.png" width="345" height="200" alt="VyaparAI" /><span class="brandsub">File</span></button><span class="pill">${VF.FY.ay}</span>
+      <nav><button class="navbtn" onClick=${() => setView("pricing")}>Pricing</button><button class="navbtn" onClick=${() => setView("security")}><${Icon} n=${prot ? "lock" : "shield"} size=${16} /><span class="lbl2">Security</span></button>${d.path ? html`<button class="navbtn" onClick=${() => setView("wizard")}>Continue</button>` : null}${user ? html`<span class="userchip" title=${user.phone}><span class="av">${user.name.slice(0, 1).toUpperCase()}</span><span class="lbl2">${user.name.split(" ")[0]}</span></span>` : null}<button class="navbtn iconbtn" onClick=${flipTheme} aria-label="Switch colour theme"><${Icon} n=${theme === "dark" ? "sun" : "moon"} size=${18} /></button></nav></div></header>
+    <main id="main">${view === "home" ? html`<${Landing} start=${start} pricing=${() => setView("pricing")} security=${() => setView("security")} />` : view === "pricing" ? html`<${Pricing} back=${back} />` : view === "security" ? html`<${SecurityView} prot=${prot} protect=${protect} unprotect=${unprotect} clear=${clear} back=${back} user=${user} signOut=${signOut} deleteContact=${deleteContact} />` : html`<${Wizard} d=${d} set=${set} update=${update} go=${go} exit=${home} user=${user} onVerified=${onVerified} />`}</main></div>`;
 }
 
 function Root() {

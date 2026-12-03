@@ -21,6 +21,7 @@ Recommended order: JSON upload first (cheap, valuable), a GSP partner for GST, a
 |---|---|---|
 | 0. Prototype (done) | Browser-only tool, Form 16 reader, engine, guides | Tests pass; demo-able |
 | 1. Trust | CA review of every rule in TAX_RULES.md; Form 16 reader tested on 30+ real documents from different payroll vendors; accessibility and Hindi | Signed review record |
+| 1b. Lead capture (done in prototype) | Name + OTP-verified phone before filing, saved to a Google Sheet via Apps Script | Backend deployed from the business Google account; see backend/SETUP.md |
 | 2. Accounts and saved returns | Sign-in (phone OTP), multi-year drafts, encrypted storage, consent screens, delete-my-data | Security checklist passed |
 | 3. Payments | Razorpay or Cashfree checkout, GST invoice for our own fee, coupons, refunds | Paid test mode end to end |
 | 4. JSON export | ITR-1 and ITR-4 utility JSON, GSTR-1/3B offline utility JSON | Files accepted by the portal validators |
