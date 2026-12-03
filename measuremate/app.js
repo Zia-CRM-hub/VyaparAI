@@ -137,7 +137,7 @@ const Back = ({ to, children = "Back" }) => html`<a class="back" href=${"#/" + t
 function Login({ onLogin }) {
   const [pass, setPass] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [keep, setKeep] = useState(false);
   const run = async () => { setBusy(true); setErr(""); const r = await Api.call("login", { passcode: pass }); setBusy(false); if (!r.ok) return setErr(errMsg(r.error)); onLogin({ token: r.token, exp: r.exp }, keep); };
-  return html`<div class="login"><div class="logincard"><${Logo} big=${true} /><h1>Welcome to MeasureMate</h1><p class="sub">Customers, measurements and orders for your tailoring shop.</p>
+  return html`<div class="login"><div class="logincard"><${Logo} big=${true} /><h1>Welcome to MeasureMate</h1><p class="sub">Your measurements. Our creativity. A better you.</p>
     ${DEMO ? html`<div class="note warn"><${Icon} n="info" size=${18} /><div><b>Demo mode.</b> Sample data saved in this browser only. Passcode: <b>demo</b>.</div></div>` : null}
     <${Field} label="Shop passcode"><input type="password" autoFocus autocomplete="current-password" value=${pass} onInput=${(e) => setPass(e.target.value)} onKeyDown=${(e) => e.key === "Enter" && pass && run()} /><//>
     <label class="chk"><input type="checkbox" checked=${keep} onChange=${(e) => setKeep(e.target.checked)} /><span>Keep me signed in on this device</span></label>
@@ -145,7 +145,7 @@ function Login({ onLogin }) {
     <button class="btn primary lg" style="width:100%" onClick=${run} disabled=${busy || !pass}>${busy ? "Signing in..." : "Sign in"}</button>
     <p class="powered"><img src="assets/vyaparai-logo.png" alt="VyaparAI" width="345" height="200" /> Powered by VyaparAI</p></div></div>`;
 }
-const Logo = ({ big }) => html`<span class=${"logo" + (big ? " big" : "")}><svg viewBox="0 0 40 40" width=${big ? 52 : 34} height=${big ? 52 : 34} aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0d9488" /><path d="M9 27L27 9l4 4L13 31z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" /><path d="M14 22l2.5 2.5M18 18l2.5 2.5M22 14l2.5 2.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" /></svg>${big ? null : html`<b>MeasureMate</b>`}</span>`;
+const Logo = ({ big }) => (big ? html`<img class="loginlogo" src="assets/measuremate-logo.jpg" width="720" height="505" alt="MeasureMate: fit your style" />` : html`<span class="logo"><img class="wordmark" src="assets/measuremate-wordmark.jpg" width="545" height="86" alt="MeasureMate" /></span>`);
 
 /* ---------- dashboard ---------- */
 function OrderRow({ o, db }) {
