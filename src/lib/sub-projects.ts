@@ -53,4 +53,19 @@ export const SUB_PROJECTS: SubProject[] = [
       { name: "WhatsApp delivery with interactive buttons", vyaparDomain: "Notifications", phase: 4, status: "planned", note: "Business Platform, approved templates" },
     ],
   },
+  {
+    slug: "vyaparfile",
+    name: "VyaparFile",
+    folder: "sub_projects/vyaparFile",
+    summary: "Guided income tax and GST filing for salaried people and small vyaparis: Form 16 auto-read, old vs new regime, GSTR-3B workings and step-by-step portal checklists.",
+    stack: "Single-page React (CDN, no build), pure JS tax engine, pdf.js",
+    status: "Working prototype, runs standalone in the browser. Rules are draft and need CA review. Does not submit returns (needs ERI/GSP route)",
+    features: [
+      { name: "Form 16 reader (client-side PDF text parsing)", vyaparDomain: "Documents", phase: 3, status: "planned", note: "Keep parsing in the browser; store files only with consent" },
+      { name: "Income tax engine: old vs new regime, presumptive 44AD/44ADA", vyaparDomain: "Payments / Reports", phase: 3, status: "planned", note: "Pure JS, reusable as a shared package" },
+      { name: "GSTR-3B workings with ITC set-off", vyaparDomain: "Orders / Payments", phase: 3, status: "planned", note: "Fill sales table from paid orders instead of typing" },
+      { name: "Filing checklist with due dates", vyaparDomain: "Notifications", phase: 3, status: "planned", note: "Share dates and Done state with VyaparSaathi" },
+      { name: "Saved returns, payments, subscription plans", vyaparDomain: "Subscription / Admin", phase: 8, status: "planned", note: "See docs/SAAS_PLAN.md" },
+    ],
+  },
 ];
