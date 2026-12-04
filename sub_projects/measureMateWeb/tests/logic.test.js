@@ -58,7 +58,9 @@ const pdb = () => ({
 });
 test("features: unknown means on, payments need orders, staff permissions", () => {
   assert.equal(MM.effectiveFeatures({ orders: false, payments: true }).payments, false);
-  assert.equal(MM.effectiveFeatures({ whatsapp: "yes" }).whatsapp, false); assert.equal(MM.effectiveFeatures(null).reports, true);
+  assert.equal(MM.effectiveFeatures({ whatsapp: "yes" }).whatsapp, false); assert.equal(MM.effectiveFeatures(null).orders, true);
+  assert.equal(MM.effectiveFeatures(null).reports, false, "reports are off until the super admin enables them"); assert.equal(MM.effectiveFeatures({}).manual, false);
+  assert.equal(MM.effectiveFeatures({ reports: true, manual: true }).reports, true); assert.ok(Object.values(MM.allFeatures()).every(Boolean));
   assert.equal(MM.can({ role: "owner" }, "delete"), true); assert.equal(MM.can({ role: "support" }, "delete"), true);
   assert.equal(MM.can({ role: "staff", perms: [] }, "delete"), false); assert.equal(MM.can({ role: "staff", perms: ["delete"] }, "delete"), true);
 });

@@ -11,7 +11,8 @@
 var CFG = { TOKEN_HOURS: 12, SUPPORT_HOURS: 2, MAX_FAILS: 5, LOCK_SECONDS: 600, MIN_CODE: 8, MIN_SUPER: 10 };
 var STATUSES = ["Received", "Cutting", "Stitching", "Trial", "Ready", "Delivered", "Cancelled"];
 var METHODS = ["cash", "upi", "card", "bank", "other"];
-var FEATURES = ["measurements", "orders", "payments", "whatsapp", "print", "export", "reports", "staff"];   // keep in step with app/logic.js (a test checks)
+var FEATURES = ["measurements", "orders", "payments", "whatsapp", "print", "export", "reports", "staff", "manual"];   // keep in step with app/logic.js (a test checks)
+var DEFAULT_OFF = { reports: 1, manual: 1 };   // off until the super admin switches them on for a shop
 var PERMS = ["payments", "delete", "export"];
 var SHOP_STATUS = ["active", "suspended", "archived"];
 var ENTITY_FEATURE = { measurements: "measurements", orders: "orders", payments: "payments" };
@@ -417,7 +418,7 @@ function audit_(actor, action, shopId, detail) {
 // ---------- features, limits, statistics ----------
 function effFeatures_(f) {
   var o = {}; f = f || {};
-  FEATURES.forEach(function (k) { o[k] = f[k] === undefined ? true : f[k] === true; });
+  FEATURES.forEach(function (k) { o[k] = f[k] === undefined ? !DEFAULT_OFF[k] : f[k] === true; });
   o.payments = o.payments && o.orders;
   return o;
 }

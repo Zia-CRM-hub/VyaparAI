@@ -40,7 +40,7 @@ Paste the URL into `app/config.js` and redeploy the site:
 window.MM_CONFIG = { API_URL: "https://script.google.com/macros/s/AKfy.../exec" };
 ```
 
-Open the site, choose **Platform admin sign-in** and enter your `SUPER_CODE`.
+Open `platform-admin.html` on your site (for example `https://zia-crm-hub.github.io/VyaparAI/measuremate/platform-admin.html`) and enter your `SUPER_CODE`. This page is not linked from the shop site: share its address only with other super admins.
 
 ## 4. Create your first shop
 
@@ -55,7 +55,7 @@ Open the site, choose **Platform admin sign-in** and enter your `SUPER_CODE`.
 |---|---|
 | Shops | Create, edit profile, switch off, close, set a plan end date. Switching off signs everyone out at once; nothing is deleted |
 | Access | Add owners or staff, reset any code, switch any person off |
-| Features | Per shop: measurements, orders, payments, WhatsApp, print slips, CSV export, reports, staff access. Plus limits on staff users and customers |
+| Features | Per shop: measurements, orders, payments, WhatsApp, print slips, CSV export, staff access, **reports** and **user manual** (these last two are **off by default** for every shop until you switch them on). Plus limits on staff users and customers |
 | Insights | Overview, customers across shops, all payments, reports (monthly collections, balances, best customers) with CSV downloads |
 | Support mode | Open a shop with every feature on, as the owner would see it, for 2 hours. Every use is written to the audit log |
 | Backend | Links to the Control sheet and every shop's data sheet, plus the audit log |

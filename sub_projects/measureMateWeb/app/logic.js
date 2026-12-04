@@ -74,15 +74,18 @@
     { key: "export", label: "CSV export", hint: "Download customers and orders" },
     { key: "reports", label: "Reports", hint: "Collections, outstanding and top customers" },
     { key: "staff", label: "Staff access", hint: "Owner can add limited staff users" },
+    { key: "manual", label: "User manual", hint: "Shows the in-app help guide to the shop's team" },
   ];
+  const DEFAULT_OFF = ["reports", "manual"];                          // off until the super admin switches them on for a shop
   const PERMS = [
     { key: "payments", label: "Record and remove payments" },
     { key: "delete", label: "Delete customers and orders" },
     { key: "export", label: "Export CSV files" },
   ];
   const DEFAULT_LIMITS = { maxStaff: 3, maxCustomers: 0 };            // 0 = no limit
-  const effectiveFeatures = (f) => { const o = {}; FEATURES.forEach((x) => { o[x.key] = !f || f[x.key] === undefined ? true : f[x.key] === true; }); o.payments = o.payments && o.orders; return o; };
+  const effectiveFeatures = (f) => { const o = {}; FEATURES.forEach((x) => { o[x.key] = !f || f[x.key] === undefined ? !DEFAULT_OFF.includes(x.key) : f[x.key] === true; }); o.payments = o.payments && o.orders; return o; };
   const defaultFeatures = () => effectiveFeatures({});
+  const allFeatures = () => Object.fromEntries(FEATURES.map((x) => [x.key, true]));          // support mode sees everything
   const can = (sess, perm) => !!sess && (sess.role !== "staff" || (sess.perms || []).includes(perm));
 
   const addDays = (date, n) => { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
@@ -139,5 +142,5 @@
     });
   }
 
-  return { FEATURES, PERMS, DEFAULT_LIMITS, effectiveFeatures, defaultFeatures, can, addDays, shopStats, sumStats, monthly, byMethod, byStatus, topCustomers, outstandingOrders, ledger, customerSummary, STATUSES, ACTIVE, METHODS, GARMENTS, num, r2, convert, convertValues, orderTotal, orderPaid, orderBalance, isActive, today, daysUntil, isOverdue, dashboard, latestMeasurements, history, searchCustomers, inr, phone10, waLink };
+  return { FEATURES, PERMS, DEFAULT_LIMITS, effectiveFeatures, defaultFeatures, allFeatures, can, addDays, shopStats, sumStats, monthly, byMethod, byStatus, topCustomers, outstandingOrders, ledger, customerSummary, STATUSES, ACTIVE, METHODS, GARMENTS, num, r2, convert, convertValues, orderTotal, orderPaid, orderBalance, isActive, today, daysUntil, isOverdue, dashboard, latestMeasurements, history, searchCustomers, inr, phone10, waLink };
 });

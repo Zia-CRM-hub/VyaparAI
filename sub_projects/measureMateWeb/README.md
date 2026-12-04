@@ -19,15 +19,17 @@ The older [`../measureMate`](../measureMate/) folder is the full multi-tenant Sa
 
 | Person | Signs in with | Can do |
 |---|---|---|
-| Super admin (platform owner) | Platform admin code (`SUPER_CODE`) | Everything below, across all shops |
+| Super admin (platform owner) | Platform admin code (`SUPER_CODE`) on the separate page `platform-admin.html` | Everything below, across all shops |
 | Shop owner | Shop ID + access code | Everything in their shop that the super admin left on; adds staff |
 | Staff | Shop ID + their own code | Customers, measurements, orders; plus only the extras the owner ticks |
+
+The platform admin page is **not linked from the shop site**: share `.../platform-admin.html` with super admins privately. **Reports** and the in-app **User manual** are off for every shop until the super admin switches them on (Shops > the shop > Features and limits). Full guides for all four roles: [docs/USER_MANUAL.md](docs/USER_MANUAL.md).
 
 Super admin console: **Overview** (shops, alerts, collections), **Shops** (create, switch on/off, plan end date, features and limits, people and codes, support mode), **Customers**, **Money** (all payments), **Reports** (CSV downloads), **Backend** (links to every Google Sheet, audit log). See [backend/SETUP.md](backend/SETUP.md).
 
 ## Two ways to run
 
-- **Demo mode (default):** `app/config.js` has an empty `API_URL`. A sample platform (three shops) is saved in the visitor's browser. Platform admin code `super-demo-1`; shop `S0001` code `OWNER-2468` (owner) or `STAFF-1357` (staff). Nothing leaves the device.
+- **Demo mode (default):** `app/config.js` has an empty `API_URL`. A sample platform (three shops) is saved in the visitor's browser. Platform admin code `super-demo-1` on `platform-admin.html`; shop `S0001` code `OWNER-2468` (owner) or `STAFF-1357` (staff). Nothing leaves the device.
 - **Google Sheets mode:** deploy `backend/Code.gs` from vyaparaitraders@gmail.com, paste its URL in `app/config.js`. Follow [backend/SETUP.md](backend/SETUP.md).
 
 ## Run it
@@ -45,6 +47,8 @@ app/index.html    page shell with a strict Content-Security-Policy
 app/app.js        shared UI, demo platform, sign-in, access codes, team panel, the shop app
 app/admin.js      the super admin console
 app/main.js       starts the app
+app/platform-admin.html  separate, unlinked entry for super admins (sign-in asks for the admin code only)
+docs/USER_MANUAL.md  user manual for super admin, owner, staff and customer
 app/logic.js      pure logic: units, order maths, features, statistics, reports (also runs in Node)
 app/styles.css    design system, light and dark
 app/vendor/       bundled React, ReactDOM, htm (no CDN at runtime)

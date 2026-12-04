@@ -240,3 +240,12 @@ test("older single-shop installs can be migrated with their data and ids intact"
   const t = e.raw({ action: "changeCode", token: l.token, current: set.code, code: "Legacy-Owner-9" }).token;
   assert.equal(e.raw({ action: "save", token: t, entity: "customers", record: { name: "New One" } }).record.id, "C0008");
 });
+
+test("Reports and User manual are off for every new shop until the super admin switches them on", () => {
+  const e = makeEnv(), r = e.createShop(); assert.equal(r.shop.features.reports, false); assert.equal(r.shop.features.manual, false); assert.equal(r.shop.features.orders, true);
+  const s = e.openShop({ name: "Second Shop" }); const f = s.post({ action: "all" }).session.features; assert.equal(f.reports, false); assert.equal(f.manual, false);
+  e.admin({ action: "adminShopSave", shop: { id: s.id, features: { reports: true } } });
+  const g = s.post({ action: "all" }).session.features; assert.equal(g.reports, true); assert.equal(g.manual, false); assert.equal(g.orders, true);
+  assert.equal(e.admin({ action: "adminSupport", shopId: s.id }).features.manual, true, "support mode sees everything");
+  const old = e.ctx.effFeatures_({ orders: true }); assert.equal(old.reports, false, "shops saved before these switches existed also start with them off");
+});
