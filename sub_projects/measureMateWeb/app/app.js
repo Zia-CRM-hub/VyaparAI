@@ -67,7 +67,7 @@ const Demo = {
     const now = new Date().toISOString(), F = MM.defaultFeatures(), user = (id, shopId, name, role, code, perms) => ({ id, shopId, name, role, perms, code, active: "Y", mustChange: "", ver: 1, createdAt: now, lastLoginAt: "" });
     const shop = (id, name, ownerName, status, features, limits, notes) => ({ id, name, ownerName, ownerPhone: "", ownerEmail: "", status, expiresOn: "", features, limits, notes, createdAt: now, updatedAt: now });
     return {
-      shops: [shop("S0001", "Demo Tailors", "Asha Verma", "active", F, { maxStaff: 3, maxCustomers: 0 }, "Pilot shop"), shop("S0002", "Royal Boutique", "Kiran Shah", "active", { ...F, measurements: false, whatsapp: false, export: false }, { maxStaff: 1, maxCustomers: 0 }, "Measurements switched off on this plan."), shop("S0003", "Old Town Stitchers", "Imran Qureshi", "suspended", F, { maxStaff: 3, maxCustomers: 0 }, "Suspended: renewal pending")],
+      shops: [shop("S0001", "Demo Tailors", "Asha Verma", "active", { ...F, reports: true, manual: true }, { maxStaff: 3, maxCustomers: 0 }, "Pilot shop: reports and user manual switched on"), shop("S0002", "Royal Boutique", "Kiran Shah", "active", { ...F, measurements: false, whatsapp: false, export: false }, { maxStaff: 1, maxCustomers: 0 }, "Measurements switched off on this plan."), shop("S0003", "Old Town Stitchers", "Imran Qureshi", "suspended", F, { maxStaff: 3, maxCustomers: 0 }, "Suspended: renewal pending")],
       users: [user("U0001", "S0001", "Asha Verma", "owner", "OWNER2468", ALL_PERMS), user("U0002", "S0001", "Ramesh (staff)", "staff", "STAFF1357", []), user("U0003", "S0002", "Kiran Shah", "owner", "BOUTIQUE7391", ALL_PERMS), user("U0004", "S0003", "Imran Qureshi", "owner", "OLDTOWN5520", ALL_PERMS)],
       audit: [{ at: now, actor: "super", action: "shop_create", shopId: "S0001", detail: "Demo Tailors" }],
       data: { S0001: this.shopData(1), S0002: this.shopData(2), S0003: this.shopData(3) },
@@ -85,7 +85,7 @@ const Demo = {
     const f = String(b.token || "").split(":"); if (f[0] !== "demo") return { err: "invalid_token" };
     if (f[1] === "super") return { role: "super", shopId: "", userId: "SUPER" };
     const shop = d.shops.find((x) => x.id === f[2]); if (!shop) return { err: "invalid_token" };
-    if (f[1] === "support") return { role: "support", shopId: shop.id, userId: "SUPPORT", shop, features: MM.defaultFeatures(), perms: ALL_PERMS };
+    if (f[1] === "support") return { role: "support", shopId: shop.id, userId: "SUPPORT", shop, features: MM.allFeatures(), perms: ALL_PERMS };
     const user = d.users.find((x) => x.id === f[3]); if (!user || user.shopId !== shop.id || String(user.ver) !== f[4]) return { err: "invalid_token" };
     if (user.active !== "Y") return { err: "user_disabled" };
     if (shop.status !== "active") return { err: "shop_" + shop.status };
@@ -194,7 +194,7 @@ const Demo = {
     const sh = d.shops.find((x) => x.id === b.shopId); if (!sh) return { ok: false, error: "not_found" };
     if (action === "adminShopData") { const x = d.data[sh.id], live = (l) => l.filter((r) => r.deleted !== "Y"); return { ok: true, shopId: sh.id, shopName: sh.name, sheetUrl: "", customers: live(x.customers), measurements: live(x.measurements), orders: live(x.orders), payments: live(x.payments), shop: x.shop, log: x.log }; }
     if (action === "adminRefreshStats") return { ok: true, shopId: sh.id, stats: MM.shopStats(d.data[sh.id], today), statsAt: now };
-    if (action === "adminSupport") { log("support_open", sh.id, sh.name); this.store(d); return { ...this.session("support", sh, null, ALL_PERMS, MM.defaultFeatures()), token: this.tok("support", sh.id, null), exp: Math.floor(Date.now() / 1000) + 7200 }; }
+    if (action === "adminSupport") { log("support_open", sh.id, sh.name); this.store(d); return { ...this.session("support", sh, null, ALL_PERMS, MM.allFeatures()), token: this.tok("support", sh.id, null), exp: Math.floor(Date.now() / 1000) + 7200 }; }
     if (action === "adminUsers") return { ok: true, users: d.users.filter((u) => u.shopId === sh.id).map(this.pub) };
     const map = { adminUserSave: "teamSave", adminUserReset: "teamReset", adminUserActive: "teamActive" };
     if (map[action]) return this.teamAction(map[action], b, d, { shopId: sh.id, userId: "SUPER" }, log, true);
@@ -245,23 +245,21 @@ const Back = ({ to, children = "Back" }) => html`<a class="back" href=${"#/" + t
 
 /* ---------- login ---------- */
 function Login({ onLogin }) {
-  const [mode, setMode] = useState("shop"), [sid, setSid] = useState(() => { try { return localStorage.getItem("mm-last-shop") || ""; } catch { return ""; } }), [pass, setPass] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [keep, setKeep] = useState(false);
-  const admin = mode === "admin", ready = pass && (admin || sid.trim());
+  const [sid, setSid] = useState(() => { try { return localStorage.getItem("mm-last-shop") || ""; } catch { return ""; } }), [pass, setPass] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [keep, setKeep] = useState(false);
+  const admin = window.MM_ENTRY === "admin", ready = pass && (admin || sid.trim());      // the platform admin page is a separate, unlinked address
   const run = async () => {
     setBusy(true); setErr(""); const r = await Api.call("login", admin ? { code: pass } : { shopId: sid.trim(), code: pass }); setBusy(false);
     if (!r.ok) return setErr(errMsg(r.error));
     if (!admin) { try { localStorage.setItem("mm-last-shop", sid.trim().toUpperCase()); } catch {} }
     const { ok, ...sess } = r; onLogin(sess, keep && !admin);
   };
-  return html`<div class="login"><div class="logincard"><${Logo} big=${true} /><h1>${admin ? "Platform admin" : "Welcome to MeasureMate"}</h1><p class="sub">${admin ? "Manage shops, access and reports." : "Your measurements. Our creativity. A better you."}</p>
+  return html`<div class="login"><div class="logincard"><${Logo} big=${true} /><h1>${admin ? "Platform admin" : "Welcome to MeasureMate"}</h1><p class="sub">${admin ? "Restricted: for MeasureMate platform administrators only." : "Your measurements. Our creativity. A better you."}</p>
     ${DEMO ? html`<div class="note warn"><${Icon} n="info" size=${18} /><div><b>Demo mode.</b> Sample data saved in this browser only.<br />${admin ? html`Platform admin code: <b>${DEMO_CODES.super}</b>` : html`Shop ID <b>S0001</b>, code <b>${DEMO_CODES.owner}</b> (owner) or <b>${DEMO_CODES.staff}</b> (staff).`}</div></div>` : null}
     ${admin ? null : html`<${Field} label="Shop ID" hint="Given to you by MeasureMate, for example S0001"><input type="text" autoFocus=${!sid} autocapitalize="characters" autocomplete="username" spellcheck="false" maxlength="12" value=${sid} onInput=${(e) => setSid(e.target.value.toUpperCase())} /><//>`}
     <${Field} label=${admin ? "Platform admin code" : "Access code"}><input type="password" autoFocus=${admin || !!sid} autocomplete="current-password" value=${pass} onInput=${(e) => setPass(e.target.value)} onKeyDown=${(e) => e.key === "Enter" && ready && run()} /><//>
     ${admin ? null : html`<label class="chk"><input type="checkbox" checked=${keep} onChange=${(e) => setKeep(e.target.checked)} /><span>Keep me signed in on this device</span></label>`}
     ${err ? html`<div class="note bad"><${Icon} n="alert" size=${18} /><div>${err}</div></div>` : null}
     <button class="btn primary lg" style="width:100%" onClick=${run} disabled=${busy || !ready}>${busy ? "Signing in..." : "Sign in"}</button>
-    <p class="switchmode"><button class="linkbtn" onClick=${() => { setMode(admin ? "shop" : "admin"); setPass(""); setErr(""); }}>${admin ? "Back to shop sign-in" : "Platform admin sign-in"}</button></p>
-    <p class="switchmode"><a href="manual.html">User manual</a></p>
     <p class="powered"><img src="assets/vyaparai-logo.png" alt="VyaparAI" width="345" height="200" /> Powered by VyaparAI</p></div></div>`;
 }
 const Logo = ({ big }) => (big ? html`<img class="loginlogo" src="assets/measuremate-logo.jpg" width="720" height="505" alt="MeasureMate: fit your style" />` : html`<span class="logo"><img class="wordmark" src="assets/measuremate-wordmark.jpg" width="545" height="86" alt="MeasureMate" /></span>`);
@@ -489,6 +487,19 @@ function OrderDetail({ db, id, act }) {
     <${Card} title="Status history"><ul class="timeline">${log.map((l, i) => html`<li key=${i}><b>${l.to}</b>${l.from ? html` <small>from ${l.from}</small>` : html` <small>order created</small>`}<span>${fmtDate(String(l.at).slice(0, 10))}</span></li>`)}</ul><//></div>`;
 }
 
+/* ---------- in-app help (only when the super admin switches "User manual" on for the shop) ---------- */
+function Help() {
+  const { sess } = useCtx(), owner = sess.role !== "staff";
+  const Sec = ({ t, children }) => html`<${Card} title=${t}>${children}<//>`;
+  return html`<div><${Back} to="settings" /><h2 style="margin:4px 0 12px">User manual</h2>
+    <${Sec} t="Signing in"><ul><li>Enter your <b>Shop ID</b> and <b>access code</b>. Capitals, dashes and spaces do not matter.</li><li>The first time, choose your own code: at least 8 letters and numbers. Nobody can look it up later.</li><li>Five wrong tries lock sign-in for 10 minutes. You are signed out after 30 minutes without activity.</li></ul><//>
+    <${Sec} t="Customers and measurements"><ul><li><b>Customers</b>: add, search by name or phone, edit. Open a customer to see measurements and orders.</li><li><b>Measurements</b>: choose the garment and inches or cm. Every save is a new version; older versions stay in History.</li></ul><//>
+    <${Sec} t="Orders and payments"><ul><li><b>New order</b>: pick the customer, add items, delivery and trial dates, and an optional advance.</li><li>Move the status along as work progresses: Received, Cutting, Stitching, Trial, Ready, Delivered.</li><li>Print a slip or send a WhatsApp update from the order, if your shop has these switched on.</li><li>Payments and deleting are for people the owner has allowed.</li></ul><//>
+    ${owner ? html`<${Sec} t="Owner: team and codes"><ul><li><b>Settings, Team and access codes, Add person</b>. Tick what the person may also do. Their code is shown once: send it straight away.</li><li><b>New code</b> signs the person out and gives a fresh code. <b>Switch off</b> when someone leaves.</li><li>Change your own code under <b>Settings, My access code</b>.</li></ul><//>` : null}
+    <${Sec} t="Your customers"><ul><li>Customers need no account. They get an order slip and, if you send them, WhatsApp updates.</li><li>Only your shop's team sees their details. Never ask a customer for an OTP or password.</li></ul><//>
+    <${Sec} t="Missing something?"><p>A tab or button may be switched off for your shop, or not allowed for your role. Contact MeasureMate support.</p><//></div>`;
+}
+
 /* ---------- reports (owner) ---------- */
 function ShopReports({ db }) {
   const { f, can } = useCtx(), today = MM.today();
@@ -520,6 +531,7 @@ function Settings({ db, act, onLogout, theme, flip, adopt }) {
     <${Card} title="Your data"><p class="muted">${DEMO ? "Demo mode: sample data is saved only in this browser." : "Your records are kept safely by MeasureMate in a Google Sheet made for your shop. Ask MeasureMate support if you need a full copy."}</p>
       <div class="actions">${canExport ? html`<button class="btn" onClick=${() => exportCsv("customers")}><${Icon} n="download" size=${16} /> Export customers</button>${f.orders ? html`<button class="btn" onClick=${() => exportCsv("orders")}><${Icon} n="download" size=${16} /> Export orders</button>` : null}` : null}${DEMO && sess.role !== "staff" ? html`<button class="btn danger" onClick=${() => { if (confirm("Reset the demo data?")) { Demo.reset(); Session.clear(); location.reload(); } }}>Reset demo data</button>` : null}</div><//>
     ${sess.role === "owner" || sess.role === "staff" ? html`<${Card} title="My access code"><p class="muted">Signed in as <b>${sess.name}</b> (${sess.role === "owner" ? "owner" : "staff"}) at <b>${sess.shopName}</b>, Shop ID <b>${sess.shopId}</b>. Change your code any time, and always if you think someone else has seen it.</p><${ChangeCodeForm} onDone=${codeDone} /><//>` : null}
+    ${f.manual ? html`<${Card} title="Help"><div class="actions"><a class="btn" href="#/help"><${Icon} n="info" size=${16} /> Open the user manual</a></div><//>` : null}
     <${Card} title="This device"><div class="actions"><button class="btn" onClick=${flip}><${Icon} n=${theme === "dark" ? "sun" : "moon"} size=${16} /> ${theme === "dark" ? "Light" : "Dark"} theme</button><button class="btn" onClick=${onLogout}><${Icon} n="out" size=${16} /> Sign out</button></div><//></div>`;
 }
 
@@ -556,6 +568,7 @@ function ShopApp({ sess, adopt, onLogout, theme, flip, onExitSupport }) {
   else if (page === "order" && a === "new") body = !f.orders ? blocked : html`<${OrderForm} key=${b || "x"} db=${db} cid0=${b} act=${act} />`;
   else if (page === "orders") body = !f.orders ? blocked : a ? html`<${OrderDetail} key=${a} db=${db} id=${a} act=${act} />` : html`<${Orders} db=${db} />`;
   else if (page === "reports") body = !f.reports || sess.role === "staff" ? blocked : html`<${ShopReports} db=${db} />`;
+  else if (page === "help") body = !f.manual ? blocked : html`<${Help} />`;
   else if (page === "settings") body = html`<${Settings} db=${db} act=${act} onLogout=${onLogout} theme=${theme} flip=${flip} adopt=${adopt} />`;
   else body = html`<${Dashboard} db=${db} />`;
   const cur = page === "measure" || page === "order" ? (page === "order" ? "orders" : "customers") : page;
